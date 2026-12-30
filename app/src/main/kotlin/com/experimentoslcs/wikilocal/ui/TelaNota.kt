@@ -1,5 +1,8 @@
 package com.experimentoslcs.wikilocal.ui
 
+import com.experimentoslcs.wikilocal.editorreader.CampoDeTexto
+import com.experimentoslcs.wikilocal.editorreader.BotaoDeBarra
+import com.experimentoslcs.wikilocal.editorreader.AlternarDeBarra
 import com.experimentoslcs.wikilocal.Ajustes
 import com.experimentoslcs.wikilocal.editorreader.Camada
 import com.experimentoslcs.wikilocal.editorreader.PaineisDoEditor
@@ -54,12 +57,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import com.experimentoslcs.wikilocal.editorreader.Botao
-import androidx.compose.material3.Icon
-import com.experimentoslcs.wikilocal.editorreader.BotaoIcone
-import com.experimentoslcs.wikilocal.editorreader.BotaoAlternar
 import androidx.compose.material3.MaterialTheme
 import com.experimentoslcs.wikilocal.editorreader.BotaoContorno
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import com.experimentoslcs.wikilocal.editorreader.BotaoTexto
@@ -78,7 +77,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
@@ -202,29 +200,30 @@ fun TelaNota(nota: NotaAberta, estado: EstadoWiki, modelo: WikiViewModel, captur
                             (fadeIn(molaFirme()) + scaleIn(mola(), 0.8f)) togetherWith (fadeOut(molaFirme()) + scaleOut(molaFirme(), 0.8f)) using SizeTransform(clip = false) { _, _ -> molaFirme() }
                         },
                     ) { visto ->
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        // Deixa entre o último ícone e a ponta do cartão o mesmo espaço da seta de voltar.
+                        Row(Modifier.padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             when (visto) {
                                 Modo.EDICAO -> {
-                                    BotaoAlternar(buscando, { buscando = it }) { Icon(painterResource(REditor.drawable.ed_search), "Buscar na nota") }
-                                    if (documento != null || nota.caminho == null) BotaoIcone({ foco.clearFocus(); colorindo = true }) { Icon(painterResource(R.drawable.ic_paleta), "Cor da nota") }
-                                    BotaoAlternar(colinha, { colinha = it }) { Icon(painterResource(REditor.drawable.ed_markdown), "Colinha de Markdown") }
-                                    BotaoAlternar(previa, { previa = it }) {
-                                        Icon(painterResource(if (previa) REditor.drawable.ed_olho_fechado else REditor.drawable.ed_visibility), if (previa) "Voltar ao texto" else "Prévia")
-                                    }
+                                    AlternarDeBarra(REditor.drawable.ed_search, "Buscar na nota", buscando) { buscando = it }
+                                    if (documento != null || nota.caminho == null) BotaoDeBarra(R.drawable.ic_paleta, "Cor da nota") { foco.clearFocus(); colorindo = true }
+                                    AlternarDeBarra(REditor.drawable.ed_markdown, "Colinha de Markdown", colinha) { colinha = it }
+                                    AlternarDeBarra(
+                                        if (previa) REditor.drawable.ed_olho_fechado else REditor.drawable.ed_visibility, if (previa) "Voltar ao texto" else "Prévia", previa,
+                                    ) { previa = it }
                                     Botao(modelo::salvar, Modifier.padding(horizontal = 4.dp), enabled = !estado.salvando) { Text("Salvar") }
                                 }
                                 Modo.COZINHA -> BotaoTonal({ cozinhando = false }, Modifier.padding(horizontal = 4.dp)) { Text("Sair da cozinha") }
                                 Modo.LEITURA -> {
                                     if (nota.detalhes.tipo == Modelos.RECEITA.tipo) {
-                                        BotaoIcone({ cozinhando = true }) { Icon(painterResource(R.drawable.ic_soup_kitchen), "Modo cozinha") }
+                                        BotaoDeBarra(R.drawable.ic_soup_kitchen, "Modo cozinha") { cozinhando = true }
                                     }
                                     if (titulos.size > 1 && !sumarioNoMenu) {
-                                        BotaoIcone({ vendoSumario = true }) { Icon(painterResource(REditor.drawable.ed_toc), "Sumário") }
+                                        BotaoDeBarra(REditor.drawable.ed_toc, "Sumário") { vendoSumario = true }
                                     }
-                                    if (documento != null) BotaoIcone({ colorindo = true }) { Icon(painterResource(R.drawable.ic_paleta), "Cor da nota") }
-                                    BotaoIcone(modelo::editar) { Icon(painterResource(REditor.drawable.ed_edit), "Editar") }
+                                    if (documento != null) BotaoDeBarra(R.drawable.ic_paleta, "Cor da nota") { colorindo = true }
+                                    BotaoDeBarra(REditor.drawable.ed_edit, "Editar", aoTocar = modelo::editar)
                                     Box {
-                                        BotaoIcone({ menu = true }) { Icon(painterResource(R.drawable.ic_more_vert), "Mais opções") }
+                                        BotaoDeBarra(R.drawable.ic_more_vert, "Mais opções") { menu = true }
                                         Menu(menu, { menu = false }) {
                                             val area = nota.caminho?.partes?.first()
                                             val receita = nota.detalhes.tipo == Modelos.RECEITA.tipo
@@ -370,7 +369,7 @@ fun TelaNota(nota: NotaAberta, estado: EstadoWiki, modelo: WikiViewModel, captur
             AlertDialog(
                 onDismissRequest = { nomeDoModelo = null },
                 title = { Text("Salvar como modelo") },
-                text = { OutlinedTextField(nome, { nomeDoModelo = it }, singleLine = true, label = { Text("Nome do modelo") }) },
+                text = { CampoDeTexto(nome, { nomeDoModelo = it }, "Nome do modelo") },
                 confirmButton = { BotaoTexto({ nomeDoModelo = null; modelo.salvarComoModelo(nome) }) { Text("Salvar modelo") } },
                 dismissButton = { BotaoTexto({ nomeDoModelo = null }) { Text("Cancelar") } },
             )

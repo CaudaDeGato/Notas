@@ -1,5 +1,6 @@
 package com.experimentoslcs.wikilocal.ui
 
+import com.experimentoslcs.wikilocal.editorreader.BotaoDeBarra
 import com.experimentoslcs.wikilocal.editorreader.LocalVoo
 import com.experimentoslcs.wikilocal.editorreader.Origem
 import com.experimentoslcs.wikilocal.editorreader.cantosNo
@@ -46,8 +47,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import com.experimentoslcs.wikilocal.editorreader.BotaoIcone
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -68,7 +67,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -114,9 +112,7 @@ fun MolduraDoArquivo(
     Column(Modifier.semBordas()) {
         BarraDoAlto(aberto.caminho.nome, "Voltar", modelo::fecharArquivo, legenda) {
             acoes()
-            BotaoIcone({ escopo.launch { abrirFora(contexto, modelo, aberto.caminho) } }) {
-                Icon(painterResource(R.drawable.ic_abrir_fora), "Abrir com outro app")
-            }
+            BotaoDeBarra(R.drawable.ic_abrir_fora, "Abrir com outro app") { escopo.launch { abrirFora(contexto, modelo, aberto.caminho) } }
         }
         Box(Modifier.weight(1f).fillMaxWidth()) { conteudo() }
     }

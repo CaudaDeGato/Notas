@@ -1,5 +1,6 @@
 package com.experimentoslcs.wikilocal.ui
 
+import com.experimentoslcs.wikilocal.editorreader.CampoDeTexto
 import com.experimentoslcs.wikilocal.editorreader.ESPACO_DA_LISTA
 import com.experimentoslcs.wikilocal.editorreader.ItemDeLista
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -16,7 +17,6 @@ import androidx.compose.material3.AlertDialog
 import com.experimentoslcs.wikilocal.editorreader.Botao
 import com.experimentoslcs.wikilocal.editorreader.BotaoTonal
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import com.experimentoslcs.wikilocal.editorreader.BotaoTexto
@@ -96,9 +96,9 @@ private fun OpcoesDaTag(tag: TagUsada, tags: List<TagUsada>, ver: () -> Unit, tr
     val nome = texto.trim().trimStart('#').trim()
     val outra = tags.firstOrNull { it.nome == nome && it.nome != tag.nome }
     Column(Modifier.padding(horizontal = 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedTextField(
-            texto, { texto = it }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nome da tag") },
-            supportingText = { if (',' in nome) Text("O nome não pode ter vírgula.") else if (outra != null) Text("Já existe, com ${quantos(outra.documentos)}. As duas viram uma só.") },
+        CampoDeTexto(
+            texto, { texto = it }, "Nome da tag", Modifier.fillMaxWidth(),
+            apoio = { if (',' in nome) Text("O nome não pode ter vírgula.") else if (outra != null) Text("Já existe, com ${quantos(outra.documentos)}. As duas viram uma só.") },
         )
         Botao({ trocar(nome, outra != null) }, Modifier.fillMaxWidth(), enabled = nome.isNotEmpty() && nome != tag.nome && ',' !in nome) {
             Text(if (outra != null) "Juntar com #${outra.nome}" else "Renomear")

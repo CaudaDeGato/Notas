@@ -1,5 +1,16 @@
 package com.experimentoslcs.wikilocal.editorreader
 
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.material3.TopAppBarColors
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.offset
+import androidx.annotation.DrawableRes
+import android.graphics.Canvas
+import android.graphics.Bitmap
+import android.content.Context
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -100,15 +111,84 @@ fun BotaoIcone(aoTocar: () -> Unit, modifier: Modifier = Modifier, enabled: Bool
 fun BotaoIconeTonal(aoTocar: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, conteudo: @Composable () -> Unit) =
     FilledTonalIconButton(aoTocar, IconButtonDefaults.shapes(), modifier, enabled, content = conteudo)
 
+/** Ligado, ganha um fundo. O ícone continua na cor do título, como todos os outros. */
 @Composable
-fun BotaoAlternar(ligado: Boolean, mudar: (Boolean) -> Unit, modifier: Modifier = Modifier, conteudo: @Composable () -> Unit) =
-    IconToggleButton(ligado, mudar, IconButtonDefaults.toggleableShapes(), modifier, content = conteudo)
+fun BotaoAlternar(ligado: Boolean, mudar: (Boolean) -> Unit, modifier: Modifier = Modifier, conteudo: @Composable () -> Unit) {
+    val cor = LocalContentColor.current
+    IconToggleButton(
+        ligado, mudar, IconButtonDefaults.toggleableShapes(), modifier,
+        colors = IconButtonDefaults.iconToggleButtonColors(contentColor = cor, checkedContainerColor = cor.copy(alpha = 0.12f), checkedContentColor = cor), content = conteudo,
+    )
+}
+
+/** O que se vê entre um ícone e o seguinte em uma barra, seja qual for a largura do desenho deles. */
+val VAO_ENTRE_ICONES = 24.dp
+
+/** Um ícone em uma barra. Ocupa a largura do desenho mais o vão, então ícones estreitos e largos ficam à mesma distância. */
+@Composable
+fun BotaoDeBarra(@DrawableRes icone: Int, nome: String, modifier: Modifier = Modifier, enabled: Boolean = true, aoTocar: () -> Unit) =
+    LugarNaBarra(icone, nome) { lugar, desenho -> BotaoIcone(aoTocar, modifier.then(lugar), enabled, desenho) }
+
+/** O mesmo que [BotaoDeBarra], para o que liga e desliga. */
+@Composable
+fun AlternarDeBarra(@DrawableRes icone: Int, nome: String, ligado: Boolean, modifier: Modifier = Modifier, mudar: (Boolean) -> Unit) =
+    LugarNaBarra(icone, nome) { lugar, desenho -> BotaoAlternar(ligado, mudar, modifier.then(lugar), desenho) }
+
+private val TAMANHO_DO_ICONE = 24.dp
+
+@Composable
+private fun LugarNaBarra(@DrawableRes icone: Int, nome: String, botao: @Composable (Modifier, @Composable () -> Unit) -> Unit) {
+    val contexto = LocalContext.current
+    val desenho = remember(icone, contexto) { larguraDoDesenho(contexto, icone) }
+    val largura = TAMANHO_DO_ICONE * (desenho.endInclusive - desenho.start) + VAO_ENTRE_ICONES
+    // O Material reservaria 48 dp para cada um. O toque continua com essa altura, e nas pontas da barra vai além da largura.
+    CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
+        Box(Modifier.size(largura, 48.dp), Alignment.Center) {
+            botao(Modifier.size(largura, 40.dp)) {
+                Icon(painterResource(icone), nome, Modifier.requiredSize(TAMANHO_DO_ICONE).offset(x = TAMANHO_DO_ICONE * (0.5f - (desenho.start + desenho.endInclusive) / 2)))
+            }
+        }
+    }
+}
+
+private val larguras = mutableMapOf<Int, ClosedFloatingPointRange<Float>>()
+
+/** De onde até onde vai o desenho de um ícone, de 0 a 1. Medido nele mesmo, para valer também para os ícones que ainda vierem. */
+internal fun larguraDoDesenho(contexto: Context, @DrawableRes icone: Int): ClosedFloatingPointRange<Float> = larguras.getOrPut(icone) {
+    val lado = 72
+    val mapa = Bitmap.createBitmap(lado, lado, Bitmap.Config.ARGB_8888)
+    contexto.getDrawable(icone)?.run { setBounds(0, 0, lado, lado); draw(Canvas(mapa)) }
+    val pontos = IntArray(lado * lado).also { mapa.getPixels(it, 0, lado, 0, 0, lado, lado) }
+    mapa.recycle()
+    val colunas = (0 until lado).filter { x -> (0 until lado).any { y -> pontos[y * lado + x] ushr 24 > 100 } }
+    if (colunas.isEmpty()) 0f..1f else colunas.first() / lado.toFloat()..(colunas.last() + 1) / lado.toFloat()
+}
+
+/** Campo de texto do Material 3 Expressive: cheio, de cantos redondos e sem linha embaixo. */
+@Composable
+fun CampoDeTexto(
+    texto: String, mudar: (String) -> Unit, rotulo: String, modifier: Modifier = Modifier, enabled: Boolean = true, erro: Boolean = false,
+    apoio: (@Composable () -> Unit)? = null, transformar: VisualTransformation = VisualTransformation.None,
+    opcoes: KeyboardOptions = KeyboardOptions.Default, acoes: KeyboardActions = KeyboardActions.Default,
+) = TextField(
+    texto, mudar, modifier, enabled, singleLine = true, isError = erro, label = { Text(rotulo) }, supportingText = apoio,
+    visualTransformation = transformar, keyboardOptions = opcoes, keyboardActions = acoes, shape = TextFieldDefaults.roundedShape,
+    // Um tom acima do original, para aparecer também dentro de um cartão ou de uma janela.
+    colors = MaterialTheme.colorScheme.surfaceContainerHighest.let { fundo ->
+        TextFieldDefaults.tonalColors().copy(
+            focusedContainerColor = fundo, unfocusedContainerColor = fundo, disabledContainerColor = fundo.copy(alpha = 0.38f), errorContainerColor = fundo,
+        )
+    },
+)
 
 /** Espaço entre os itens de uma lista. */
 val ESPACO_DA_LISTA = ListItemDefaults.SegmentedGap
 
 @Composable
-fun coresDaLista(): ListItemColors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+fun coresDaLista(): ListItemColors = MaterialTheme.colorScheme.run {
+    // O ícone tem a cor do nome do item, e não a do detalhe.
+    ListItemDefaults.segmentedColors(containerColor = surfaceContainerHigh, leadingContentColor = onSurface)
+}
 
 /** Um item de uma lista em segmentos: o primeiro e o último têm os cantos de fora mais redondos. */
 @Composable
@@ -143,9 +223,18 @@ fun CampoDeProcura(
         TextFieldDefaults.colors(
             focusedContainerColor = fundo, unfocusedContainerColor = fundo,
             focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
+            focusedLeadingIconColor = MaterialTheme.colorScheme.onSurface, unfocusedLeadingIconColor = MaterialTheme.colorScheme.onSurface,
+            focusedTrailingIconColor = MaterialTheme.colorScheme.onSurface, unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurface,
         )
     },
 )
+
+/** Os botões têm a cor do título. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun coresDaBarra(): TopAppBarColors = MaterialTheme.colorScheme.run {
+    TopAppBarDefaults.topAppBarColors(navigationIconContentColor = onSurface, titleContentColor = onSurface, actionIconContentColor = onSurface)
+}
 
 /** Barra do alto das telas internas. [sair] é o que o leitor de tela diz no botão de voltar. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -158,7 +247,7 @@ fun BarraDoAlto(
     title = { Text(titulo, maxLines = 1, overflow = TextOverflow.Ellipsis) },
     subtitle = { if (legenda != null) Text(legenda, maxLines = 1, overflow = TextOverflow.Ellipsis) },
     navigationIcon = { BotaoIcone(voltar) { Icon(painterResource(R.drawable.ed_arrow_back), sair) } },
-    actions = acoes, scrollBehavior = rolagem,
+    actions = acoes, scrollBehavior = rolagem, colors = coresDaBarra(),
 )
 
 /**

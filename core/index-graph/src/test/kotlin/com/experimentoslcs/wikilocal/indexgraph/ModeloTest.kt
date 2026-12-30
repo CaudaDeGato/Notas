@@ -56,6 +56,12 @@ class ModeloTest {
         assertEquals(1, Regex("## Ingredientes").findAll(novo).count())
         assertEquals(setOf("ingredientes", "modo-de-preparo", "substituicoes", "observacoes-de-bancada"), secoes(novo).toSet())
         assertEquals(novo, Modelos.completar(novo, Modelos.RECEITA))
+        assertEquals("$corpo\n\n&nc;\n\n## Modo de preparo\n1. \n\n&nc;\n\n## Substituições\n\n&nc;\n\n## Observações de bancada\n", novo)
+        // Só o começo falta: ele não ganha marca antes, e a do meio não se repete.
+        assertEquals(
+            "## Modo de preparo\n1. assar\n\n&nc;\n\n## Ingredientes\n- [ ] \n\n&nc;\n\n## Substituições\n\n&nc;\n\n## Observações de bancada\n",
+            Modelos.completar("## Modo de preparo\n1. assar\n\n&nc;", Modelos.RECEITA),
+        )
     }
 
     @Test fun `modelo proprio vai e volta`() {

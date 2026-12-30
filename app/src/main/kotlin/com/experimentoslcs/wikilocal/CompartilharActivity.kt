@@ -1,5 +1,6 @@
 package com.experimentoslcs.wikilocal
 
+import com.experimentoslcs.wikilocal.editorreader.CampoDeTexto
 import android.app.Application
 import android.content.ContentResolver
 import android.content.Intent
@@ -23,7 +24,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import com.experimentoslcs.wikilocal.editorreader.BotaoContorno
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -161,9 +161,8 @@ class CompartilharActivity : ComponentActivity() {
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text("Guardar em ${Ajustes.nomeDoApp.nome}", style = MaterialTheme.typography.headlineSmallEmphasized)
-                        OutlinedTextField(
-                            modelo.titulo.orEmpty(), { modelo.titulo = it.replace('\n', ' ') }, Modifier.fillMaxWidth(),
-                            enabled = !modelo.salvando, singleLine = true, label = { Text("Título") },
+                        CampoDeTexto(
+                            modelo.titulo.orEmpty(), { modelo.titulo = it.replace('\n', ' ') }, "Título", Modifier.fillMaxWidth(), enabled = !modelo.salvando,
                         )
                         if (recebido.texto.isNotEmpty()) Text(recebido.texto, maxLines = 4, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
                         if (recebido.arquivos.isNotEmpty()) Text(

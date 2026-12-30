@@ -1,5 +1,6 @@
 package com.experimentoslcs.wikilocal.ui
 
+import com.experimentoslcs.wikilocal.editorreader.BotaoDeBarra
 import com.experimentoslcs.wikilocal.editorreader.Carregando
 import android.graphics.Bitmap
 import android.graphics.Color
@@ -20,8 +21,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.material3.Icon
-import com.experimentoslcs.wikilocal.editorreader.BotaoIcone
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -36,7 +35,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.experimentoslcs.wikilocal.ArquivoAberto
 import com.experimentoslcs.wikilocal.editorreader.R as REditor
@@ -96,9 +94,7 @@ fun PdfSimples(aberto: ArquivoAberto, paginaPedida: Int, modelo: WikiViewModel) 
     MolduraDoArquivo(
         aberto, modelo, paginas?.let { "Página $atual de ${it.total}" },
         acoes = {
-            BotaoIcone({ modelo.copiarLink(aberto.caminho, Recorte.Pagina(atual)) }, enabled = paginas != null) {
-                Icon(painterResource(REditor.drawable.ed_link), "Copiar link da página")
-            }
+            BotaoDeBarra(REditor.drawable.ed_link, "Copiar link da página", enabled = paginas != null) { modelo.copiarLink(aberto.caminho, Recorte.Pagina(atual)) }
         },
     ) {
         if (falhou) return@MolduraDoArquivo Aviso("Não foi possível mostrar este PDF aqui. Ele pode estar danificado. Use o botão no alto para abrir com outro app.")

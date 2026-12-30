@@ -1,5 +1,7 @@
 package com.experimentoslcs.wikilocal.editorreader
 
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
@@ -44,16 +46,21 @@ fun <T> Escolha(opcoes: List<Pair<T, String>>, escolhida: T, modifier: Modifier 
             ToggleButton(
                 valor == escolhida, { aoEscolher(valor) }, (if (preencher) Modifier.weight(1f) else Modifier).semantics { role = Role.RadioButton },
                 contentPadding = if (preencher) PaddingValues(horizontal = 8.dp) else ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight),
-                shapes = when (i) {
-                    0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                    opcoes.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                },
+                shapes = formaNaLinha(i, opcoes.size),
             ) {
                 if (preencher) Text(nome, maxLines = 1, autoSize = TextAutoSize.StepBased(10.sp, 14.sp)) else Text(nome)
             }
         }
     }
+
+/** Só as pontas da linha são redondas. Um botão sozinho nela é redondo dos dois lados. */
+@Composable
+private fun formaNaLinha(indice: Int, total: Int): ToggleButtonShapes = when {
+    total == 1 -> ButtonGroupDefaults.connectedMiddleButtonShapes().let { ToggleButtonShapes(CircleShape, it.pressedShape, it.checkedShape) }
+    indice == 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+    indice == total - 1 -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+    else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+}
 
 /** O mesmo que [Escolha], em várias linhas, para muitas opções ou nomes longos. Várias podem dividir a mesma [escolhida]. */
 @Composable
@@ -62,11 +69,11 @@ fun <T> EscolhaEmLinhas(linhas: List<List<Pair<T, String>>>, escolhida: T, modif
         // As linhas ficam tão juntas quanto as colunas; o Material reservaria 48 dp de altura para cada uma.
         CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides Dp.Unspecified) {
             linhas.forEach { linha ->
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    linha.forEach { (valor, nome) ->
+                Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+                    linha.forEachIndexed { i, (valor, nome) ->
                         ToggleButton(
                             valor == escolhida, { aoEscolher(valor) }, Modifier.weight(1f).semantics { role = Role.RadioButton },
-                            contentPadding = PaddingValues(horizontal = 8.dp), shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
+                            contentPadding = PaddingValues(horizontal = 8.dp), shapes = formaNaLinha(i, linha.size),
                         ) { Text(nome, maxLines = 1, autoSize = TextAutoSize.StepBased(10.sp, 14.sp)) }
                     }
                 }

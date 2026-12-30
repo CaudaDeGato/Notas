@@ -123,7 +123,11 @@ class AppTest {
     private fun modelo(atividade: PrincipalActivity) = ViewModelProvider(atividade)[WikiViewModel::class.java]
     private fun campo(i: Int) = tela.onAllNodes(hasSetTextAction())[i]
     private fun aba(nome: String) = tela.onNode(hasText(nome) and isSelectable()).performClick()
-    private fun tocar(descricao: String) = tela.onNodeWithContentDescription(descricao).performClick()
+    /** Espera a tela chegar: no Mural, o texto da nota já aparece no cartão, antes de ela abrir. */
+    private fun tocar(descricao: String) {
+        tela.waitUntil(10_000) { tela.onAllNodes(hasContentDescription(descricao)).fetchSemanticsNodes().isNotEmpty() }
+        tela.onNodeWithContentDescription(descricao).performClick()
+    }
 
     @Test fun `criar, reler, editar e proteger de edicao externa`() {
         File(wiki, "notas").mkdir()
@@ -180,7 +184,7 @@ class AppTest {
             assertTrue(texto, texto.matches(Regex("(?s)---\nid: itm_\\w{26}\ntitulo: Pão de queijo\n---\n## Preparo\n- misturar\n- assar 30 min\n.*")))
             assertTrue(texto, "[[$id|Compras]]" in texto)
 
-            tela.onNodeWithContentDescription("Editar").performClick()
+            tocar("Editar")
             arquivo.appendText("\neditado no PC")
             campo(1).performTextReplacement("minha edição")
             tela.onNodeWithText("Salvar").performClick()
@@ -305,7 +309,7 @@ class AppTest {
             tela.waitForIdle()
             val lido = tela.onNodeWithText("Planos").fetchSemanticsNode().boundsInRoot
             foto("70-leitura")
-            tela.onNodeWithContentDescription("Editar").performClick()
+            tocar("Editar")
             esperar("Salvar")
             tela.waitForIdle()
             campo(0).fetchSemanticsNode().boundsInRoot.let { assertEquals(lido.topLeft to lido.height, it.topLeft to it.height) }
@@ -324,15 +328,15 @@ class AppTest {
             esperar("Planos")
             tela.onNodeWithText(TITULO_LONGO).performClick()
             esperar("Quatro dias")
-            tela.onNodeWithContentDescription("Editar").performClick()
+            tocar("Editar")
             esperar("Salvar")
             // A edição de uma nota longa abre no fim do texto, onde está o cursor.
             tela.waitForIdle()
             assertEquals(1, tela.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().size)
             tela.onNodeWithText(TITULO_LONGO).assertIsDisplayed()
             foto("72-edicao-rolada")
-            // Pela borda, para não arrastar a alça do cursor.
-            repeat(12) { tela.onRoot().performTouchInput { swipe(Offset(right - 30f, centerY - 200), Offset(right - 30f, centerY + 500)) }; tela.waitForIdle() }
+            // Devagar, porque dois toques seguidos no mesmo lugar são o gesto de selecionar.
+            repeat(12) { tela.onRoot().performTouchInput { swipe(Offset(right - 30f, centerY - 200), Offset(right - 30f, centerY + 500), 600) }; tela.waitForIdle() }
             campo(0).assert(hasText(TITULO_LONGO)).assertIsDisplayed()
             foto("73-edicao-no-alto")
             tocar("Buscar na nota")
@@ -373,7 +377,7 @@ class AppTest {
             tela.onNodeWithContentDescription("Símbolos").performScrollTo().performClick()
             esperar("ao quadrado", descricao = true)
             fotoDeCima("81-simbolos")
-            tela.onNodeWithContentDescription("ao quadrado").performClick()
+            tocar("ao quadrado")
             esperar("25 m²")
             foto("74-barra")
             tela.onNodeWithContentDescription("Duplicar linha").performScrollTo().performClick()
@@ -408,7 +412,7 @@ class AppTest {
             assertTrue(!tem(0xFFD63384.toInt()))
             // O código continua no texto, para copiar e para o leitor de tela.
             tela.onNodeWithText("A parede principal fica em #2D9E44 e as outras", substring = true).assertExists()
-            tela.onNodeWithContentDescription("Editar").performClick()
+            tocar("Editar")
             esperar("fica em #2D9E44 e as outras")
         }
     }
@@ -529,7 +533,7 @@ class AppTest {
             tela.onNodeWithText("Até 2 passos").assertDoesNotExist()
             tela.onNodeWithContentDescription("Editar").assertExists()
             // Editando, o voltar só sai da edição.
-            tela.onNodeWithContentDescription("Editar").performClick()
+            tocar("Editar")
             esperar("Salvar")
             cenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
             esperar("Editar", descricao = true)
@@ -542,7 +546,7 @@ class AppTest {
             esperar("Bolo de cenoura")
             tela.onNodeWithText("Bolo de cenoura").performClick()
             esperar("bolo", descricao = true)
-            filmar("96-foto-abre", 4) { tela.onNodeWithContentDescription("bolo").performClick() }
+            filmar("96-foto-abre", 4) { tocar("bolo") }
             esperar("Imagem bolo.png", descricao = true)
             tela.onNodeWithContentDescription("Imagem bolo.png").performTouchInput { doubleClick() }
             foto("97-foto-perto")
@@ -566,7 +570,7 @@ class AppTest {
             esperar("Pendências")
             tela.onNodeWithText("Nota a").performClick()
             esperar("Editar", descricao = true)
-            filmar("98-editar", 4, 48) { tela.onNodeWithContentDescription("Editar").performClick() }
+            filmar("98-editar", 4, 48) { tocar("Editar") }
             esperar("Salvar")
             filmar("98-colinha", 4, 48) { tocar("Colinha de Markdown") }
             tocar("Fechar")
@@ -603,7 +607,7 @@ class AppTest {
             tela.onNodeWithText("Reforma da sala").performClick()
             esperar("A parede principal")
             foto("77-cores-escuro")
-            tela.onNodeWithContentDescription("Editar").performClick()
+            tocar("Editar")
             esperar("Salvar")
             foto("78-edicao-escuro")
         }
@@ -639,7 +643,7 @@ class AppTest {
             tocar("medir a porta")
             esperarNoArquivo("notas/sala.md", "- [x] medir a porta")
             assertTrue(File(wiki, "notas/sala.md").readText().contains("# Medidas da sala\n"))
-            tela.onNodeWithContentDescription("Editar").performClick()
+            tocar("Editar")
             esperar("# Medidas da sala")
             tela.waitForIdle()
             foto("61-edicao")
@@ -695,26 +699,33 @@ class AppTest {
             esperar("Bolo de cenoura")
 
             tocar("Mudar a visualização")
-            tela.onNodeWithText("Mural").performClick()
+            tela.onNodeWithText("Lista").performClick()
             tela.waitForIdle()
-            Thread.sleep(500)
-            tela.waitForIdle()
-            foto("67-mural")
-            // A outra aba continua em lista.
+            assertEquals(lugar("Bolo de cenoura").x, lugar("Roteiro da viagem").x)
+            // A outra aba continua em mural, como todas começam.
             aba("Entrada")
             esperar("Telefone")
-            assertEquals(lugar("Ideia").x, lugar("Telefone").x)
-            tela.onNodeWithText("Atende aos sábados").assertDoesNotExist()
-            cenario.onActivity { assertEquals(Visualizacao.LISTA to Visualizacao.MURAL, modelo(it).run { visualDaEntrada to visualDaWiki }) }
+            foto("67-mural")
+            assertTrue(lugar("Ideia").x != lugar("Telefone").x)
+            tela.onNodeWithText("Atende aos sábados").assertExists()
+            cenario.onActivity { assertEquals(Visualizacao.MURAL to Visualizacao.LISTA, modelo(it).run { visualDaEntrada to visualDaWiki }) }
             aba("Ajustes")
             tela.onNodeWithContentDescription("Mudar a visualização").assertDoesNotExist()
         }
         val guardadas = contexto.getSharedPreferences("lista", Context.MODE_PRIVATE)
-        assertEquals("MURAL", guardadas.getString("visual_wiki", null))
+        assertEquals("LISTA", guardadas.getString("visual_wiki", null))
         assertNull(guardadas.getString("visual_entrada", null))
     }
 
-    @Test fun `linha de carregamento ao lado do titulo nao empurra a lista`() {
+    private fun lendo(cenario: ActivityScenario<PrincipalActivity>, sim: Boolean) {
+        cenario.onActivity { a ->
+            @Suppress("UNCHECKED_CAST")
+            val estado = WikiViewModel::class.java.getDeclaredField("_estado").apply { isAccessible = true }.get(modelo(a)) as kotlinx.coroutines.flow.MutableStateFlow<EstadoWiki>
+            estado.value = estado.value.copy(lendo = sim)
+        }
+    }
+
+    private fun abertura(nome: String) {
         File(wiki, "notas").mkdir()
         repeat(20) { File(wiki, "notas/n$it.md").writeText("# Nota $it") }
         abrirApp().use { cenario ->
@@ -722,27 +733,214 @@ class AppTest {
             tela.waitUntil(10_000) { File(wiki, "_sistema/indice.json").exists() }
             tela.waitUntil(10_000) { tela.onAllNodes(hasContentDescription("Lendo os arquivos")).fetchSemanticsNodes().isEmpty() }
             fun topoDaLista() = tela.onNodeWithText("Buscar nas notas").fetchSemanticsNode().positionInRoot.y
+            fun carregando() = tela.onAllNodes(hasContentDescription("Lendo os arquivos")).fetchSemanticsNodes().isNotEmpty()
             val antes = topoDaLista()
-            @Suppress("UNCHECKED_CAST")
-            fun lendo(sim: Boolean) = cenario.onActivity { a ->
-                val estado = WikiViewModel::class.java.getDeclaredField("_estado").apply { isAccessible = true }.get(modelo(a)) as kotlinx.coroutines.flow.MutableStateFlow<EstadoWiki>
-                estado.value = estado.value.copy(lendo = sim)
-            }
-            tela.mainClock.autoAdvance = false // a linha nunca para de se mexer
-            lendo(true)
+            tela.mainClock.autoAdvance = false // o desenho recomeça enquanto a leitura durar
+            // Ao voltar para o app, uma leitura curta não troca o título.
+            lendo(cenario, true)
+            tela.mainClock.advanceTimeBy(300)
+            assertTrue(!carregando())
+            lendo(cenario, false)
             tela.mainClock.advanceTimeBy(1_000)
-            val linha = tela.onNodeWithContentDescription("Lendo os arquivos").fetchSemanticsNode().boundsInRoot
+            assertTrue(!carregando())
+            lendo(cenario, true)
+            tela.mainClock.advanceTimeBy(1_000)
+            assertTrue(carregando())
+            repeat(5) { foto("$nome-$it"); tela.mainClock.advanceTimeBy(160) }
             assertEquals(antes, topoDaLista())
-            val tela411 = tela.onRoot().fetchSemanticsNode().size.width
-            assertEquals(tela411 - 32f, linha.right, 2f) // 16 dp de margem
-            foto("68-carregando")
-            aba("Entrada")
-            tela.mainClock.advanceTimeBy(1_000)
-            foto("69-carregando-entrada")
-            lendo(false)
-            tela.mainClock.advanceTimeBy(1_000)
-            tela.onNodeWithContentDescription("Lendo os arquivos").assertDoesNotExist()
+            tela.mainClock.advanceTimeBy(3_000)
+            assertTrue(carregando())
+            lendo(cenario, false)
+            repeat(200) { if (carregando()) { if (it % 10 == 0) foto("$nome-fim-${it / 10}"); tela.mainClock.advanceTimeBy(16) } }
+            assertTrue(!carregando())
+            assertEquals(antes, topoDaLista())
+            foto("$nome-pronto")
             tela.mainClock.autoAdvance = true
+        }
+    }
+
+    @Test fun `icone se desenha na abertura e nao empurra a lista`() = abertura("68-abertura")
+
+    @Test fun `na abertura do Anotado amore surge a foto`() {
+        Ajustes.mudarNome(contexto, NomeDoApp.ANOTADO_AMORE)
+        try { abertura("69-abertura-amore") } finally { Ajustes.mudarNome(contexto, NomeDoApp.NOTAS) }
+    }
+
+    /** O dedo que arrasta para o lado também sobe um pouco. Devolve o que [medir] viu a cada passo. */
+    private fun arrastarTorto(onde: androidx.compose.ui.test.SemanticsNodeInteraction, inicio: Offset, medir: () -> Float): List<Float> {
+        // O nó pode sair da tela ao rolar, então o gesto é da tela inteira.
+        val alto = onde.fetchSemanticsNode().positionInRoot + inicio
+        tela.onRoot().performTouchInput { down(alto) }
+        val vistos = (0 until 12).map {
+            tela.onRoot().performTouchInput { moveBy(Offset(-24f, if (it % 3 == 0) 6f else -9f)) }
+            tela.waitForIdle()
+            medir()
+        }
+        tela.onRoot().performTouchInput { up() }
+        tela.waitForIdle()
+        return vistos + medir()
+    }
+
+    @Test fun `rolar a barra de botoes nao mexe na nota`() {
+        File(wiki, "notas").mkdir()
+        File(wiki, "notas/planos.md").writeText("---\nid: itm_planos\ntitulo: $TITULO_LONGO\n---\nQuatro dias\n\n```\n${"uma linha de código bem comprida ".repeat(5)}\n```")
+        abrirApp().use {
+            esperar(TITULO_LONGO)
+            tela.onNodeWithText(TITULO_LONGO).performClick()
+            esperar("Editar", descricao = true)
+            tela.waitForIdle()
+            // Na leitura, o mesmo com um bloco de código.
+            val cartao = { tela.onNodeWithText("Quatro dias").fetchSemanticsNode().boundsInRoot.top }
+            cartao().let { antes ->
+                val alturas = arrastarTorto(tela.onNodeWithText("uma linha de código", substring = true), Offset(300f, 10f)) { cartao() }
+                assertEquals(listOf(antes), alturas.distinct())
+            }
+            tocar("Editar")
+            esperar("Salvar")
+            tela.waitForIdle()
+            fun alto() = campo(1).fetchSemanticsNode().boundsInRoot.top
+            val antes = alto()
+            val alturas = arrastarTorto(tela.onNodeWithContentDescription("Negrito"), Offset(20f, 40f)) { alto() }
+            assertEquals(listOf(antes), alturas.distinct())
+            // Rolar a nota ainda recolhe o título.
+            campo(1).performTouchInput { swipe(Offset(right - 30f, 400f), Offset(right - 30f, 100f)) }
+            tela.waitForIdle()
+            assertTrue("$antes ${tela.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().last().boundsInRoot.top}", tela.onAllNodes(hasSetTextAction()).fetchSemanticsNodes().last().boundsInRoot.top < antes)
+        }
+    }
+
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+    private fun notaEnorme() {
+        // Falta aqui o serviço do Android que sugere o que selecionar.
+        androidx.compose.foundation.ComposeFoundationFlags.isSmartSelectionEnabled = false
+        File(wiki, "notas").mkdir()
+        File(wiki, "notas/enorme.md").writeText("---\nid: itm_enorme\ntitulo: Enorme\n---\n" + (1..150).joinToString("\n\n") { "Parágrafo $it com algumas palavras inventadas para ocupar mais de uma linha na tela." })
+    }
+
+    @Test @Config(shadows = [LupaFalsa::class]) fun `na edicao a tela acompanha a selecao`() {
+        notaEnorme()
+        abrirApp().use { cenario ->
+            esperar("Enorme")
+            tocarNoTexto("Enorme")
+            esperar("Editar", descricao = true)
+            tocar("Editar")
+            esperar("Salvar")
+            // A edição abre no fim, com o título recolhido: o único campo é o do texto.
+            fun editor() = lateinitEditor(cenario)
+            tela.runOnIdle { editor().selecionar(0) }
+            tela.waitForIdle()
+            // Do alto da nota, onde o cursor passou a estar.
+            fun rolado(): Float = tela.onAllNodes(androidx.compose.ui.test.hasScrollAction()).fetchSemanticsNodes().mapNotNull { n ->
+                val eixo = androidx.compose.ui.semantics.SemanticsProperties.VerticalScrollAxisRange
+                if (eixo in n.config) n.config[eixo].value() else null
+            }.max()
+            assertEquals(0f, rolado())
+            campo(0).performTouchInput { down(Offset(200f, 100f)) }
+            tela.mainClock.advanceTimeBy(700)
+            var ultimo = 0f
+            campo(0).performTouchInput { moveTo(Offset(200f, height / 2f)) }
+            tela.mainClock.advanceTimeBy(100)
+            assertEquals(0f, rolado())
+            repeat(40) {
+                campo(0).performTouchInput { moveTo(Offset(200f + it % 2, height - 20f)) }
+                tela.mainClock.advanceTimeBy(48)
+            }
+            ultimo = rolado()
+            val fim = tela.runOnIdle { editor().valor.selection }
+            println("rolado $ultimo seleção $fim")
+            assertTrue("$ultimo $fim", ultimo > 500f && fim.length > 1500)
+            foto("200-selecao-na-edicao")
+            campo(0).performTouchInput { up() }
+            tela.waitForIdle()
+        }
+    }
+
+    private fun lateinitEditor(cenario: ActivityScenario<PrincipalActivity>): com.experimentoslcs.wikilocal.editorreader.EstadoEditor {
+        lateinit var e: com.experimentoslcs.wikilocal.editorreader.EstadoEditor
+        cenario.onActivity { e = modelo(it).estado.value.aberta!!.editor!! }
+        return e
+    }
+
+    @Test @Config(shadows = [LupaFalsa::class]) fun `na leitura a tela acompanha a selecao`() {
+        notaEnorme()
+        abrirApp().use {
+            esperar("Enorme")
+            tocarNoTexto("Enorme")
+            esperar("Editar", descricao = true)
+            tela.waitForIdle()
+            val lista = tela.onNode(androidx.compose.ui.test.hasScrollToIndexAction())
+            fun aVista(n: Int) = tela.onAllNodes(hasText("Parágrafo $n com", substring = true)).fetchSemanticsNodes().isNotEmpty()
+            lista.performTouchInput { down(Offset(200f, 100f)) }
+            tela.mainClock.advanceTimeBy(700)
+            repeat(60) {
+                lista.performTouchInput { moveTo(Offset(200f + it % 2, height - 30f - it % 3)) }
+                tela.mainClock.advanceTimeBy(48)
+            }
+            foto("201-selecao-na-leitura")
+            assertTrue(!aVista(1) || aVista(20))
+            lista.performTouchInput { up() }
+            tela.waitForIdle()
+        }
+    }
+
+    @Test fun `o vao entre os icones e igual`() {
+        notaLonga()
+        fun vaos(alvos: List<String>): List<Int> {
+            val pixels = tela.onRoot().captureToImage().asAndroidBitmap()
+            val lugares = alvos.map { tela.onNodeWithContentDescription(it).fetchSemanticsNode().boundsInRoot }
+            val faixas = lugares.map { l ->
+                val fundo = pixels.getPixel(l.left.toInt() + 1, l.center.y.toInt())
+                val colunas = (l.left.toInt()..l.right.toInt()).filter { x -> (l.center.y.toInt() - 24..l.center.y.toInt() + 24).any { y ->
+                    val p = pixels.getPixel(x, y)
+                    kotlin.math.abs((p and 0xFF) - (fundo and 0xFF)) > 90
+                } }
+                colunas.first() to colunas.last()
+            }
+            return faixas.zipWithNext { a, b -> b.first - a.second - 1 }
+        }
+        abrirApp().use {
+            esperar("Planos")
+            tela.onNodeWithText(TITULO_LONGO).performClick()
+            esperar("Quatro dias")
+            tela.waitForIdle()
+            foto("202-barra-leitura")
+            val leitura = vaos(listOf("Sumário", "Cor da nota", "Editar", "Mais opções"))
+            tocar("Editar")
+            esperar("Salvar")
+            tela.waitForIdle()
+            foto("203-barra-edicao")
+            val edicao = vaos(listOf("Buscar na nota", "Cor da nota", "Colinha de Markdown", "Prévia"))
+            val barra = vaos(listOf("Anexar foto ou arquivo", "Detalhes"))
+            println("vãos $leitura $edicao $barra")
+            assertTrue("$leitura $edicao $barra", (leitura + edicao + barra).all { it in 45..51 })
+        }
+    }
+
+    @Test fun `itens marcados aparecem riscados so com o ajuste`() {
+        File(wiki, "notas").mkdir()
+        val arquivo = File(wiki, "notas/mala.md").apply { writeText("---\nid: itm_mala\ntitulo: Mala\n---\n- [x] Documentos e [site](https://exemplo.com)\n  - [ ] Passaporte\n  - Cópias\n- [ ] Roupas\n- [x] Remédios\n") }
+        fun riscado(texto: String): Boolean {
+            val medidas = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            tela.onNodeWithText(texto, substring = true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(medidas)
+            return medidas.single().layoutInput.style.textDecoration == androidx.compose.ui.text.style.TextDecoration.LineThrough
+        }
+        abrirApp().use {
+            aba("Ajustes")
+            val lista = tela.onNode(androidx.compose.ui.test.hasScrollToIndexAction())
+            esperar("Cor de destaque")
+            lista.performScrollToNode(hasText("Riscar itens marcados"))
+            foto("204-ajuste-riscar")
+            aba("Notas")
+            tocarNoTexto("Mala")
+            esperar("Passaporte")
+            assertTrue(!riscado("Documentos"))
+            it.onActivity { Ajustes.mudarRiscar(contexto, true) }
+            try {
+                tela.waitForIdle()
+                assertEquals(listOf(true, false, false, false, true), listOf("Documentos", "Passaporte", "Cópias", "Roupas", "Remédios").map(::riscado))
+                foto("205-riscados")
+                assertTrue("~~" !in arquivo.readText())
+            } finally { it.onActivity { Ajustes.mudarRiscar(contexto, false) } }
         }
     }
 
@@ -832,7 +1030,7 @@ class AppTest {
             tela.waitUntil(10_000) { File(wiki, "notas").listFiles()!!.singleOrNull()?.extension == "md" }
             assertEquals(0, File(wiki, "itens").list()!!.size)
             esperar("Saiu da Entrada")
-            tela.onNodeWithContentDescription("Editar").performClick()
+            tocar("Editar")
             campo(0).performTextReplacement("Bolo de milho")
             tela.onNodeWithText("Salvar").performClick()
             esperar("Mais opções", descricao = true)
@@ -1067,7 +1265,7 @@ class AppTest {
             tela.onNodeWithText("Serra").performClick()
             esperar("Editar", descricao = true)
             // Em uma nota com arquivos, o título mora no meta.json.
-            tela.onNodeWithContentDescription("Editar").performClick()
+            tocar("Editar")
             campo(0).performTextReplacement("Serra circular")
             tela.onNodeWithText("Salvar").performClick()
             esperar("Mais opções", descricao = true)
@@ -1092,10 +1290,11 @@ class AppTest {
         fun altura(titulo: String) = tela.onNodeWithText(titulo).fetchSemanticsNode().positionInRoot.y
         abrirApp(naWiki = false).use { cenario ->
             esperar("Recente")
-            tela.onNodeWithText("Caixa de entrada").assertExists()
+            esperar("Caixa de entrada") // o nome da aba, que chega com o fim da abertura
             tela.onNodeWithText("3").assertExists()
             tela.onNodeWithText("Já organizada").assertDoesNotExist()
-            assertTrue(altura("Recente") < altura("Média") && altura("Média") < altura("Antiga"))
+            cenario.onActivity { modelo(it).verEntradaComo(Visualizacao.LISTA) }
+            tela.waitUntil(10_000) { altura("Recente") < altura("Média") && altura("Média") < altura("Antiga") }
             foto("46-entrada")
 
             // Uma busca deixada na Wiki não pode mudar o que se marca aqui.
@@ -1134,7 +1333,8 @@ class AppTest {
         fun altura(titulo: String) = tela.onNodeWithText(titulo).fetchSemanticsNode().positionInRoot.y
         abrirApp().use { cenario ->
             esperar("Zebra")
-            assertTrue(altura("Zebra") < altura("Água de coco"))
+            cenario.onActivity { modelo(it).verWikiComo(Visualizacao.LISTA) }
+            tela.waitUntil(10_000) { altura("Zebra") < altura("Água de coco") }
             tocar("Ordem da lista")
             esperar("Nome, de A a Z")
             foto("31-ordem")
@@ -1223,7 +1423,7 @@ class AppTest {
             assertEquals("1", pdf.readText())
 
             for (i in 1..6) {
-                tela.onNodeWithContentDescription("Editar").performClick()
+                tocar("Editar")
                 esperar("Salvar")
                 campo(1).performTextReplacement("texto $i\nlinha")
                 tela.onNodeWithText("Salvar").performClick()
@@ -1652,8 +1852,8 @@ class AppTest {
             for (visual in listOf(Visualizacao.CARTOES, Visualizacao.MURAL)) {
                 cenario.onActivity { modelo(it).verWikiComo(visual) }
                 parada()
+                tela.waitUntil(10_000) { temCor(0xFF77172E) }
                 foto("121-$visual-com-cores")
-                assertTrue(temCor(0xFF77172E))
             }
             // A marcada fica como qualquer outra marcada, e a cor volta depois.
             tela.onNodeWithText("Medidas da sala").performTouchInput { longClick() }
@@ -1663,8 +1863,8 @@ class AppTest {
             assertTrue(!temCor(0xFF77172E))
             tela.onNodeWithText("Medidas da sala").performClick()
             parada()
+            tela.waitUntil(10_000) { temCor(0xFF77172E) }
             foto("122-desmarcada")
-            assertTrue(temCor(0xFF77172E))
             cenario.onActivity { Aparencia.mudarTema(contexto, Tema.ESCURO); modelo(it).busca = "sala" }
             parada()
             foto("123-busca-no-escuro")
@@ -1766,7 +1966,7 @@ class AppTest {
             aba("Entrada")
             aba("Notas")
             tocarNoTexto(TITULO_LONGO)
-            esperar("Quatro dias")
+            esperar("Editar", descricao = true)
             tela.onNodeWithContentDescription("Sumário").assertDoesNotExist()
             tocar("Mais opções")
             tocarNoTexto("Sumário")
@@ -1888,7 +2088,7 @@ class AppTest {
         val fundo = cor.esquema.background.toArgb()
         abrirApp().use { cenario ->
             tocarNoTexto("Viagem")
-            esperar("Dia 1")
+            esperar("Editar", descricao = true)
             tela.waitForIdle()
             fun conferir(nome: String) {
                 tela.waitForIdle()
@@ -1989,7 +2189,7 @@ class AppTest {
             tocarNoTexto("Fixar no topo")
             tocar("Voltar")
             tocarNoTexto("Viagem")
-            esperar("Dia 2")
+            esperar("Editar", descricao = true)
             fun abrir() { tocar("Mais opções"); tocarNoTexto("Organizar cartões"); esperar("Arraste pela alça"); tela.waitForIdle() }
             abrir()
             fotoDeCima("180-organizar")
@@ -2024,7 +2224,7 @@ class AppTest {
         File(wiki, "notas").mkdir()
         val arquivo = File(wiki, "notas/viagem.md")
         val meio = "Caminhar no centro e jantar perto da praça. ".repeat(6)
-        arquivo.writeText("---\nid: itm_viagem1\n---\n# Viagem\n\nCinco dias entre Ouro Preto e Tiradentes, indo de carro e parando no caminho.\n&fca;\n\n&nc;\n\n## Dia 1\n&fcf;\n\nChegada às 14h.\n\n### Jantar\n$meio\n\n&nc;\n\n## Dia 2\nMercado cedo.\n\n- [ ] Pagar\n\n&fca;\n\n&nc;\n\n## Só o título\n&fca;\n\n&nc;\n\nCurta\n&fcf;\n\n&nc;\n\n## Fim\nSem seta\n")
+        arquivo.writeText("---\nid: itm_viagem1\n---\n# Viagem\n\nCinco dias entre Ouro Preto e Tiradentes, indo de carro e parando no caminho.\n&fca;\n\n&nc;\n\n## Dia 1\n&fcf;\n\nChegada às 14h.\n\n### Jantar\n$meio\n\n&nc;\n\n## Dia 2\nMercado cedo.\n\n- [ ] Pagar\n\n&fca;\n\n&nc;\n\n## Um título comprido o bastante para precisar de duas ou três linhas na tela do celular\n&fca;\n\nCorpo do comprido\n\n&nc;\n\n## Só o título\n&fca;\n\n&nc;\n\nCurta\n&fcf;\n\n&nc;\n\n## Fim\nSem seta\n")
         File(wiki, "_sistema").mkdir()
         File(wiki, "_sistema/cores.json").writeText("""["itm_viagem1 azul escuro"]""")
         abrirApp().use { cenario ->
@@ -2050,7 +2250,15 @@ class AppTest {
             tela.onNodeWithContentDescription("Fechar o cartão Cinco dias", substring = true).performClick()
             esperarNoArquivo("notas/viagem.md", "caminho.\n&fcf;")
             tela.waitForIdle()
+            tela.onNodeWithContentDescription("Fechar o cartão Um título comprido", substring = true).performClick()
+            esperarNoArquivo("notas/viagem.md", "celular\n&fcf;")
+            tela.waitForIdle()
             foto("193-fechados")
+            // Fechado, o título continua inteiro.
+            val medidas = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            tela.onNodeWithText("Um título comprido", substring = true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(medidas)
+            assertTrue(medidas.single().run { lineCount > 1 && !hasVisualOverflow })
+            tela.onNodeWithText("Corpo do comprido").assertDoesNotExist()
             // O sumário abre o cartão só na tela.
             val antes = arquivo.readText()
             tocar("Sumário")
@@ -2258,4 +2466,13 @@ private class FolhasEmImagem(private val nome: String? = null) : com.experimento
         }
     }
     override fun close() = Unit
+}
+
+/** A lupa da seleção não funciona no Robolectric, que derruba o teste ao fechá-la. */
+@org.robolectric.annotation.Implements(android.widget.Magnifier::class)
+class LupaFalsa {
+    @org.robolectric.annotation.Implementation fun show(x: Float, y: Float) = Unit
+    @org.robolectric.annotation.Implementation fun show(x: Float, y: Float, xDaLupa: Float, yDaLupa: Float) = Unit
+    @org.robolectric.annotation.Implementation fun update() = Unit
+    @org.robolectric.annotation.Implementation fun dismiss() = Unit
 }

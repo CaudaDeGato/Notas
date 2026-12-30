@@ -1,5 +1,8 @@
 package com.experimentoslcs.wikilocal.editorreader
 
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.animateContentSize
@@ -73,7 +76,7 @@ import org.commonmark.node.ThematicBreak
 import org.commonmark.node.Image as Imagem
 import org.commonmark.node.Text as TextoNo
 
-// O cartão que fecha até a primeira linha, e o resumo de um cartão em poucas linhas.
+// O cartão que fecha até o título ou a primeira linha, e o resumo de um cartão em poucas linhas.
 
 /** O que está aberto ou fechado só na tela, sem mudar o texto: depois de ir a um título, ou em uma nota que não pode ser gravada. */
 @Stable
@@ -117,7 +120,7 @@ internal fun Recolhe(aberto: Boolean, semMovimento: Boolean, conteudo: @Composab
 @Composable
 internal fun BlocoNoCartao(i: Int, no: Node, documento: DocumentoMarkdown, abertos: CartoesNaTela, modifier: Modifier, comTopo: Boolean = false) {
     val cartao = documento.cartaoDe(i)
-    // Um título sozinho já é uma linha só.
+    // Um título sozinho não tem o que fechar.
     val fecha = cartao.linha != null && (cartao.fim - cartao.inicio > 1 || no !is Heading || comTopo && i == 0)
     when {
         !fecha -> EmColuna(modifier) { Bloco(no) }
@@ -153,7 +156,8 @@ private fun ComSeta(no: Node, links: List<LinkInterno>, fechado: Boolean, sozinh
         Column(Modifier.animateContentSize(molaFirme()), Arrangement.spacedBy(8.dp)) {
             when {
                 !fechado -> Bloco(no) { if (depende) passa = it.lineCount > 1 }
-                ehTexto -> Inline(no, letra, linhas = 1) { if (depende) passa = it.hasVisualOverflow || it.lineCount > 1 }
+                // Um título aparece inteiro; um texto comum, só a primeira linha.
+                ehTexto -> Inline(no, letra, linhas = if (no is Heading) Int.MAX_VALUE else 1) { if (depende) passa = it.hasVisualOverflow || it.lineCount > 1 }
                 else -> Resumo(resumir(listOf(no), links), 1)
             }
         }
@@ -218,13 +222,14 @@ private const val CAIXA_MARCADA = "caixa marcada"
 
 @Composable
 internal fun Resumo(linhas: List<LinhaDoResumo>, maximo: Int, modifier: Modifier = Modifier, letra: TextStyle = MaterialTheme.typography.bodyLarge) {
-    val texto = remember(linhas, maximo) {
+    val riscar = LocalRiscarMarcados.current
+    val texto = remember(linhas, maximo, riscar) {
         buildAnnotatedString {
             // Uma linha a mais que o necessário, para as reticências dizerem que há mais.
             linhas.take(maximo + 1).forEachIndexed { i, linha ->
                 if (i > 0) append('\n')
                 linha.marcada?.let { appendInlineContent(if (it) CAIXA_MARCADA else CAIXA, if (it) "☑" else "☐"); append("  ") }
-                append(linha.texto)
+                if (riscar && linha.marcada == true) withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { append(linha.texto) } else append(linha.texto)
             }
         }
     }

@@ -14,10 +14,16 @@ object Modelos {
         ## Ingredientes
         - [ ]${' '}
 
+        &nc;
+
         ## Modo de preparo
         1.${' '}
 
+        &nc;
+
         ## Substituições
+
+        &nc;
 
         ## Observações de bancada
         """.trimIndent() + "\n",
@@ -70,11 +76,21 @@ object Modelos {
     fun completar(corpo: String, modelo: Modelo): String {
         if (corpo.isBlank()) return modelo.corpo
         val tem = secoes(corpo)
-        val faltam = modelo.corpo.split(Regex("(?m)^(?=#{1,6} )")).filter { parte ->
-            parte.isNotBlank() && secoes(parte).let { it.isNotEmpty() && it.first() !in tem }
+        fun String.acabaComMarca() = trimEnd().substringAfterLast('\n').let(QuebraDeCartao::ehMarca)
+        val novo = StringBuilder(corpo.trimEnd())
+        var emOutroCartao = false
+        var faltou = false
+        modelo.corpo.split(Regex("(?m)^(?=#{1,6} )")).forEach { parte ->
+            // A marca no fim de uma seção do modelo separa a seguinte, e vai junto com ela.
+            val texto = if (parte.acabaComMarca()) parte.trimEnd().removeSuffix(QuebraDeCartao.MARCA) else parte
+            if (secoes(texto).let { it.isNotEmpty() && it.first() !in tem }) {
+                if (emOutroCartao && !novo.toString().acabaComMarca()) novo.append("\n\n").append(QuebraDeCartao.MARCA)
+                novo.append("\n\n").append(texto.trimEnd('\n'))
+                faltou = true
+            }
+            emOutroCartao = parte.acabaComMarca()
         }
-        if (faltam.isEmpty()) return corpo
-        return corpo.trimEnd() + "\n\n" + faltam.joinToString("")
+        return if (faltou) novo.append("\n").toString() else corpo
     }
 }
 

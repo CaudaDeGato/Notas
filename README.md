@@ -122,18 +122,26 @@ instala por cima do publicado.
   e não aparece no PDF, no texto compartilhado, no começo da nota nas listas nem na busca. Cada linha continua com o mesmo número, para as tarefas.
 * **Cartão que fecha** (`CartaoQueFecha`, no mesmo arquivo, e `CartaoLido.kt`), ideia de 26/12/2026: `&fca;` (aberto) ou `&fcf;` (fechado) sozinho
   em uma linha, em qualquer lugar do cartão, põe nele uma seta. Tocar nela troca uma marca pela outra no arquivo, sem criar versão anterior. Fechado, só
-  aparece a primeira linha. Sem marca, ou com uma linha só, não há seta. Ir a um título pelo Sumário abre o cartão só na tela. Onde o `&nc;` some, estas somem também.
+  aparece a primeira linha, cortada com reticências; um título aparece inteiro. Sem marca, ou com uma linha só, não há seta. Ir a um título pelo Sumário abre o cartão só na tela. Onde o `&nc;` some, estas somem também.
 * **Organizar cartões** (`OrdemDosCartoes.kt`): item do menu, só em nota com `&nc;`. "Concluir" grava a ordem no texto e oferece "Desfazer"; sair de outro jeito não muda nada.
 * **Nomes na tela**: o alto da aba das notas mostra o nome escolhido para o app; a aba embaixo é sempre "Notas". A pasta e o pacote não mudam de nome.
 * **Barra das abas** (`BarraDeBaixo`, em `Pecas.kt`): cartão solto, como as barras da nota. A lista acaba acima dela. A barra da seleção é igual.
 * **Filtro padrão**: a aba Notas começa em "Fora da entrada" (`FORA_DA_ENTRADA`), e a busca segue o filtro. "Tudo" inclui a Entrada.
 * **Traço dos ícones**: 2 dp no tamanho de 24 dp, e 1,5 dp nos de 18 dp. A exceção é o Negrito, com 3,6 dp. Do Material Symbols, use a versão de 24 px.
+* **Cor dos ícones**: a do título da nota, ou da tela (`onSurface` ou `onBackground`), nunca a de destaque. Um botão ligado se mostra pelo fundo.
+* **Vão entre ícones**: em uma barra, use `BotaoDeBarra` ou `AlternarDeBarra`, que medem o desenho e deixam 24 dp visíveis (`VAO_ENTRE_ICONES`) entre um
+  e outro, mesmo com larguras diferentes. A área de toque tem 48 dp de altura, e na largura vai até a metade do vão de cada lado.
+* **Campos de texto**: use `CampoDeTexto`, que é o campo cheio e arredondado do Expressive.
+* **Rolagem com a seleção** (`Rolagem.kt`): na edição, o campo tem o tamanho do que se vê e o texto rola dentro dele, para a seleção continuar com o
+  dedo parado perto da borda. Na leitura, a rolagem começa um pouco antes da borda. Não volte o campo para dentro de um `verticalScroll`.
+* **Itens riscados**: o ajuste "Riscar itens marcados" vale para a leitura. O arquivo não muda, e o PDF não é riscado.
 * **Nota em cartão**, por decisão de projeto em 26/12/2026: na leitura o cartão acaba onde a nota acaba, com o título fora dele; na edição ele
   vai até a barra de formatação. As barras do alto e de formatação são cartões do mesmo estilo (`CartaoDeBotoes`). O texto rola por dentro do cartão, que `Leitura` desenha atrás da própria lista.
 * **Título repetido**: um `#` no começo do texto, igual ao nome da nota, não aparece na leitura. O arquivo não muda, e a edição e a prévia
   mostram tudo. Um título com link ou imagem nunca é escondido.
-* **Linha de carregamento** das abas fica na barra do alto, ao lado do título, para não empurrar a lista.
-* **Visualizações** da Entrada e das Notas: Lista, Cartões e Mural, uma escolha por aba, guardada no aparelho. A capa é a primeira foto, PDF ou
+* **Abertura** (`Abertura.kt`): o ícone do app se desenha ao lado de "Carregando", que rola e vira o nome da aba. Ao voltar para o app, ela só aparece
+  se a leitura demorar mais de 0,6 s. Não empurra a lista.
+* **Visualizações** da Entrada e das Notas: Lista, Cartões e Mural, uma escolha por aba, guardada no aparelho. Sem escolha, é o Mural. A capa é a primeira foto, PDF ou
   vídeo da nota. Em uma busca, Cartões troca a capa pelo trecho achado, porque a altura é fixa.
 * **Cores no texto**: na leitura, `#2D9E44` ou `#FFF` vira um chip com a amostra (`CorEscrita.kt`). Com três dígitos precisa de uma letra, e
   dentro de código e de links continua texto. O arquivo não muda. Na busca, `#fff` procura a cor no texto se não houver uma tag com esse nome.

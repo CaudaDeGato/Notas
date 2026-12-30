@@ -55,7 +55,6 @@ import com.experimentoslcs.wikilocal.Miniaturas
 import com.experimentoslcs.wikilocal.R
 import com.experimentoslcs.wikilocal.WikiViewModel
 import com.experimentoslcs.wikilocal.editorreader.Separador
-import com.experimentoslcs.wikilocal.editorreader.destaqueEmTexto
 import com.experimentoslcs.wikilocal.indexgraph.Achado
 import com.experimentoslcs.wikilocal.indexgraph.ComecoDaNota
 import com.experimentoslcs.wikilocal.indexgraph.Documento
@@ -119,7 +118,7 @@ private fun Cartao(achado: Achado, propria: CorDaNota?, mesmaAltura: Boolean, es
                 ) {
                     Row {
                         Text(documento.titulo, Modifier.weight(1f).tituloDaOrigem(origem, MaterialTheme.typography.titleMedium), style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        if (fixada && capa == null) Icon(painterResource(R.drawable.ic_push_pin), "Fixada", Modifier.padding(start = 8.dp).size(20.dp), cores.destaqueEmTexto)
+                        if (fixada && capa == null) Icon(painterResource(R.drawable.ic_push_pin), "Fixada", Modifier.padding(start = 8.dp).size(20.dp), cores.onSurface)
                     }
                     val texto = when {
                         achouTrecho -> destacar(achado)
@@ -144,7 +143,7 @@ private fun Cartao(achado: Achado, propria: CorDaNota?, mesmaAltura: Boolean, es
                 }
             }
             if (fixada && capa != null) Box(Modifier.align(Alignment.TopEnd).padding(8.dp).size(32.dp).background(if (propria != null) cores.surfaceContainer else cores.surfaceContainerHigh, CircleShape), Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_push_pin), "Fixada", Modifier.size(20.dp), cores.destaqueEmTexto)
+                Icon(painterResource(R.drawable.ic_push_pin), "Fixada", Modifier.size(20.dp), cores.onSurface)
             }
         }
     }

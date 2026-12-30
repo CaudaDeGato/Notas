@@ -1,5 +1,12 @@
 package com.experimentoslcs.wikilocal.editorreader
 
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.semantics.verticalScrollAxisRange
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.ScrollAxisRange
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.scrollableArea
+import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
@@ -23,7 +30,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -35,7 +41,6 @@ import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PlainTooltip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -207,9 +212,14 @@ private fun Campo(
     val foco = remember { FocusRequester() }
     // Ao fechar um painel, a escrita continua de onde parou.
     LaunchedEffect(comFoco) { if (comFoco) foco.requestFocus() }
-    Column(
+    val rolagem = rememberScrollState()
+    val medido = remember { arrayOfNulls<TextLayoutResult>(1) }
+    SeguirSelecao(estado, rolagem, with(LocalDensity.current) { RECUO_DO_CARTAO.toPx() }) { medido[0] }
+    Box(
         modifier.fillMaxHeight().clip(MaterialTheme.shapes.extraLarge).background(cores.surfaceContainer)
-            .verticalScroll(rememberScrollState()).padding(RECUO_DO_CARTAO),
+            // O gesto é daqui, para segurar e arrastar continuar selecionando em vez de rolar.
+            .semantics { verticalScrollAxisRange = ScrollAxisRange({ rolagem.value.toFloat() }, { rolagem.maxValue.toFloat() }) }
+            .scrollableArea(rolagem, Orientation.Vertical, enabled = true),
     ) {
         ComImagensDoTeclado(aoReceberImagem) { BasicTextField(
             value = estado.valor,
@@ -221,14 +231,20 @@ private fun Campo(
                     abrir(Janela.INTERNO)
                 }
             },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 320.dp).padding(bottom = 48.dp).focusRequester(foco)
+            modifier = Modifier.fillMaxSize().focusRequester(foco)
                 .onPreviewKeyEvent { atalho(it, estado, aoSalvar, abrir) },
             enabled = habilitado,
             textStyle = MaterialTheme.typography.bodyLarge.copy(color = cores.onSurface),
             cursorBrush = SolidColor(cores.primary),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             visualTransformation = realce,
-            decorationBox = { campo -> ComDica(estado.texto.isEmpty(), "Escreva em Markdown. Digite [[ para ligar a outra nota.", campo = campo) },
+            onTextLayout = { medido[0] = it },
+            // O campo fica parado e o texto rola dentro dele: ao arrastar a seleção até a borda, ela segue com o texto que chega.
+            decorationBox = { campo ->
+                Box(Modifier.fillMaxSize().verticalScroll(rolagem, enabled = false).padding(RECUO_DO_CARTAO).padding(bottom = 48.dp)) {
+                    ComDica(estado.texto.isEmpty(), "Escreva em Markdown. Digite [[ para ligar a outra nota.", campo = campo)
+                }
+            },
         ) }
     }
 }
@@ -328,7 +344,7 @@ private fun BarraDeFormatacao(estado: EstadoEditor, habilitado: Boolean, aoAnexa
 
     @Composable
     fun Botao(@DrawableRes icone: Int, nome: String, ativo: Boolean = true, aoTocar: () -> Unit) =
-        ComNome(nome) { BotaoIcone(aoTocar, enabled = habilitado && ativo) { Icon(painterResource(icone), nome) } }
+        ComNome(nome) { BotaoDeBarra(icone, nome, enabled = habilitado && ativo, aoTocar = aoTocar) }
 
     CartaoDeBotoes(Modifier.padding(start = MARGEM_DO_CARTAO, end = MARGEM_DO_CARTAO, bottom = MARGEM_DO_CARTAO)) {
         Row(Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -415,14 +431,14 @@ private fun BarraDeBusca(estado: EstadoEditor, fechar: () -> Unit) {
     Surface(Modifier.padding(horizontal = MARGEM_DO_CARTAO), MaterialTheme.shapes.extraLarge, MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(termo, { termo = it }, Modifier.weight(1f), singleLine = true, label = { Text("Buscar") },
-                    supportingText = { if (termo.isNotEmpty()) Text(if (atual >= 0) "${atual + 1} de ${achados.size}" else "${achados.size} encontrados") })
-                BotaoIcone({ ir(-1) }) { Icon(painterResource(R.drawable.ed_keyboard_arrow_up), "Anterior") }
-                BotaoIcone({ ir(1) }) { Icon(painterResource(R.drawable.ed_keyboard_arrow_down), "Próximo") }
-                BotaoIcone(fechar) { Icon(painterResource(R.drawable.ed_close), "Fechar busca") }
+                CampoDeTexto(termo, { termo = it }, "Buscar", Modifier.weight(1f),
+                    apoio = { if (termo.isNotEmpty()) Text(if (atual >= 0) "${atual + 1} de ${achados.size}" else "${achados.size} encontrados") })
+                BotaoDeBarra(R.drawable.ed_keyboard_arrow_up, "Anterior") { ir(-1) }
+                BotaoDeBarra(R.drawable.ed_keyboard_arrow_down, "Próximo") { ir(1) }
+                BotaoDeBarra(R.drawable.ed_close, "Fechar busca", aoTocar = fechar)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(troca, { troca = it }, Modifier.weight(1f), singleLine = true, label = { Text("Substituir por") })
+                CampoDeTexto(troca, { troca = it }, "Substituir por", Modifier.weight(1f))
                 BotaoTexto({ if (atual >= 0) estado.aplicar { Comandos.inserir(it, troca) } else ir(1) }, enabled = achados.isNotEmpty()) { Text("Trocar") }
                 BotaoTexto({ estado.aplicar { substituirTudo(it, termo, troca) } }, enabled = achados.isNotEmpty()) { Text("Todos") }
             }
@@ -442,9 +458,8 @@ private fun JanelaLink(estado: EstadoEditor, fechar: () -> Unit) {
         title = { Text("Link da internet") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(rotulo, { rotulo = it }, label = { Text("Texto") }, singleLine = true)
-                OutlinedTextField(endereco, { endereco = it.trim() }, label = { Text("Endereço") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                CampoDeTexto(rotulo, { rotulo = it }, "Texto")
+                CampoDeTexto(endereco, { endereco = it.trim() }, "Endereço", opcoes = KeyboardOptions(keyboardType = KeyboardType.Uri))
             }
         },
         confirmButton = {
@@ -470,8 +485,8 @@ private fun JanelaContato(contato: Contato, estado: EstadoEditor, fechar: () -> 
         title = { Text(contato.nome) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(valor, { valor = it }, label = { Text(contato.campo) }, singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = contato.teclado))
-                OutlinedTextField(rotulo, { rotulo = it }, label = { Text("Texto do link (opcional)") }, singleLine = true)
+                CampoDeTexto(valor, { valor = it }, contato.campo, opcoes = KeyboardOptions(keyboardType = contato.teclado))
+                CampoDeTexto(rotulo, { rotulo = it }, "Texto do link (opcional)")
             }
         },
         confirmButton = {

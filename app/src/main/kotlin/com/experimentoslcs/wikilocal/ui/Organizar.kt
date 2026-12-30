@@ -1,5 +1,7 @@
 package com.experimentoslcs.wikilocal.ui
 
+import com.experimentoslcs.wikilocal.editorreader.BotaoDeBarra
+import com.experimentoslcs.wikilocal.editorreader.CampoDeTexto
 import com.experimentoslcs.wikilocal.editorreader.Separador
 import com.experimentoslcs.wikilocal.editorreader.NumeroQueRola
 import com.experimentoslcs.wikilocal.editorreader.Voltar
@@ -21,9 +23,7 @@ import androidx.compose.material3.AlertDialog
 import com.experimentoslcs.wikilocal.editorreader.Botao
 import com.experimentoslcs.wikilocal.editorreader.BotaoTonal
 import androidx.compose.material3.Icon
-import com.experimentoslcs.wikilocal.editorreader.BotaoIcone
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -67,12 +67,12 @@ fun BarraDaSelecao(estado: EstadoWiki, modelo: WikiViewModel, ativa: Boolean) {
     val naEntrada = estado.entrada.any { it.caminho in estado.selecao }
     BarraDeBaixo {
         Spacer(Modifier.width(8.dp))
-        BotaoIcone(modelo::desmarcarTudo) { Icon(painterResource(REditor.drawable.ed_close), "Cancelar a seleção") }
+        BotaoDeBarra(REditor.drawable.ed_close, "Cancelar a seleção", aoTocar = modelo::desmarcarTudo)
         NumeroQueRola(quantas, Modifier.weight(1f).padding(horizontal = 4.dp), if (quantas == 1) " marcada" else " marcadas", MaterialTheme.typography.titleMedium)
-        BotaoIcone({ marcando = true }) { Icon(painterResource(R.drawable.ic_label), "Pôr uma tag") }
-        BotaoIcone({ excluindo = true }) { Icon(painterResource(R.drawable.ic_delete), "Enviar para a lixeira") }
+        BotaoDeBarra(R.drawable.ic_label, "Pôr uma tag") { marcando = true }
+        BotaoDeBarra(R.drawable.ic_delete, "Enviar para a lixeira") { excluindo = true }
         Box {
-            BotaoIcone({ menu = true }) { Icon(painterResource(R.drawable.ic_more_vert), "Mais opções") }
+            BotaoDeBarra(R.drawable.ic_more_vert, "Mais opções") { menu = true }
             Menu(menu, { menu = false }) {
                 listOf(
                     listOf(ItemDeMenu("Marcar tudo o que aparece") { modelo.marcarTudo() }),
@@ -90,9 +90,7 @@ fun BarraDaSelecao(estado: EstadoWiki, modelo: WikiViewModel, ativa: Boolean) {
         var texto by rememberSaveable { mutableStateOf("") }
         val tags = texto.split(',').map { it.trim().trimStart('#') }.filter { it.isNotEmpty() }.distinct()
         FolhaDeCaptura("Pôr uma tag", { marcando = false }) {
-            OutlinedTextField(
-                texto, { texto = it }, Modifier.fillMaxWidth().padding(horizontal = 24.dp), singleLine = true, label = { Text("Tags, separadas por vírgula") },
-            )
+            CampoDeTexto(texto, { texto = it }, "Tags, separadas por vírgula", Modifier.fillMaxWidth().padding(horizontal = 24.dp))
             Botao({ marcando = false; modelo.marcarSelecao(tags) }, Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 16.dp), enabled = tags.isNotEmpty()) {
                 Text("Pôr nas marcadas")
             }

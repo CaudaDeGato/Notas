@@ -1,12 +1,11 @@
 package com.experimentoslcs.wikilocal.ui
 
+import com.experimentoslcs.wikilocal.editorreader.BotaoDeBarra
 import com.experimentoslcs.wikilocal.editorreader.Carregando
 import android.graphics.Color
 import android.net.Uri
 import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Icon
-import com.experimentoslcs.wikilocal.editorreader.BotaoIcone
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -19,7 +18,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.media3.common.AudioAttributes
@@ -48,9 +46,7 @@ fun Tocador(aberto: ArquivoAberto, modelo: WikiViewModel) {
     MolduraDoArquivo(
         aberto, modelo, legenda = if (inicio > 0) "O link começa em ${tempo(inicio)}" else null,
         acoes = {
-            BotaoIcone({ modelo.copiarLink(aberto.caminho, Recorte.Tempo((posicao / 1000).toInt())) }) {
-                Icon(painterResource(REditor.drawable.ed_link), "Copiar link deste momento")
-            }
+            BotaoDeBarra(REditor.drawable.ed_link, "Copiar link deste momento") { modelo.copiarLink(aberto.caminho, Recorte.Tempo((posicao / 1000).toInt())) }
         },
     ) {
         val pronto = endereco ?: return@MolduraDoArquivo Carregando()

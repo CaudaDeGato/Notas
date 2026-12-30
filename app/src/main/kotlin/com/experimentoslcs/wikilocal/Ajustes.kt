@@ -35,12 +35,17 @@ object Ajustes {
     var sumarioNoMenu by mutableStateOf(false)
         private set
 
+    /** Na leitura, o texto das caixas marcadas aparece riscado. O arquivo não muda. */
+    var riscarMarcados by mutableStateOf(false)
+        private set
+
     private fun preferencias(contexto: Context) = contexto.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
 
     fun carregar(contexto: Context) = preferencias(contexto).run {
         nomeDoApp = getString("nome", null).let { guardado -> NomeDoApp.entries.firstOrNull { it.name == guardado } } ?: NomeDoApp.NOTAS
         abrirNaWiki = getBoolean("abrir_na_wiki", false)
         sumarioNoMenu = getBoolean("sumario_no_menu", false)
+        riscarMarcados = getBoolean("riscar_marcados", false)
     }
 
     fun mudarNome(contexto: Context, novo: NomeDoApp) {
@@ -56,5 +61,10 @@ object Ajustes {
     fun mudarSumario(contexto: Context, noMenu: Boolean) {
         sumarioNoMenu = noMenu
         preferencias(contexto).edit().putBoolean("sumario_no_menu", noMenu).apply()
+    }
+
+    fun mudarRiscar(contexto: Context, riscar: Boolean) {
+        riscarMarcados = riscar
+        preferencias(contexto).edit().putBoolean("riscar_marcados", riscar).apply()
     }
 }

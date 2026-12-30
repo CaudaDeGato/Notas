@@ -393,7 +393,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
         preferencias.edit().putString("ordem", nova.name).apply()
     }
 
-    private fun visualGuardada(chave: String) = Visualizacao.entries.firstOrNull { it.name == preferencias.getString(chave, null) } ?: Visualizacao.LISTA
+    private fun visualGuardada(chave: String) = Visualizacao.entries.firstOrNull { it.name == preferencias.getString(chave, null) } ?: Visualizacao.MURAL
 
     fun verEntradaComo(nova: Visualizacao) {
         visualDaEntrada = nova

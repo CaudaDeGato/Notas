@@ -93,13 +93,14 @@ private fun Itens(itens: List<ItemDeMenu>, fechar: () -> Unit) = itens.forEachIn
     val tocar = { fechar(); item.aoTocar() }
     val icone: (@Composable () -> Unit)? = item.icone?.let { { Icon(painterResource(it), null) } }
     val marca = @Composable { Icon(painterResource(R.drawable.ed_check), null) }
-    if (item.marcado == null) DropdownMenuItem(tocar, { Text(item.nome) }, formas.shape, leadingIcon = icone)
+    if (item.marcado == null) DropdownMenuItem(tocar, { Text(item.nome) }, formas.shape, leadingIcon = icone, colors = MenuDefaults.itemColors(leadingIconColor = MaterialTheme.colorScheme.onSurface))
     else SelectableDropdownMenuItem(
         item.marcado, tocar, { Text(item.nome) }, formas,
         leadingIcon = icone, selectedLeadingIcon = icone ?: marca, trailingContent = if (icone != null && item.marcado) marca else null,
         // A mesma cor dos filtros e das abas em uso; a original é a terciária.
         colors = MaterialTheme.colorScheme.run {
             MenuDefaults.selectableItemColors(
+                leadingIconColor = onSurface,
                 selectedContainerColor = secondaryContainer, selectedTextColor = onSecondaryContainer,
                 selectedLeadingIconColor = onSecondaryContainer, selectedTrailingContentColor = onSecondaryContainer,
             )

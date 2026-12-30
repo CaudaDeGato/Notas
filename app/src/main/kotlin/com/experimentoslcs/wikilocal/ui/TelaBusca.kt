@@ -1,5 +1,8 @@
 package com.experimentoslcs.wikilocal.ui
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import com.experimentoslcs.wikilocal.editorreader.BotaoDeBarra
 import com.experimentoslcs.wikilocal.editorreader.origem
 import com.experimentoslcs.wikilocal.editorreader.rememberOrigem
 import com.experimentoslcs.wikilocal.editorreader.tituloDaOrigem
@@ -20,7 +23,6 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.itemsIndexed
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,7 +32,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
@@ -127,7 +128,7 @@ fun GradeDeNotas(naEntrada: Boolean, estado: EstadoWiki, modelo: WikiViewModel, 
 @Composable
 fun BotaoDeVisualizacao(atual: Visualizacao, mudar: (Visualizacao) -> Unit) = Box {
     var aberto by remember { mutableStateOf(false) }
-    BotaoIcone({ aberto = true }) { Icon(painterResource(atual.icone), "Mudar a visualização") }
+    BotaoDeBarra(atual.icone, "Mudar a visualização") { aberto = true }
     Menu(aberto, { aberto = false }) {
         listOf(Visualizacao.entries.map { v -> ItemDeMenu(v.nome, v == atual, v.icone) { mudar(v) } })
     }
@@ -184,12 +185,10 @@ private fun CampoDeBusca(estado: EstadoWiki, modelo: WikiViewModel) = Column {
         busca, { modelo.busca = it }, "Buscar nas notas", Modifier.focusRequester(pedidoDeFoco),
         KeyboardOptions(imeAction = ImeAction.Search, autoCorrectEnabled = false), KeyboardActions { foco.clearFocus() },
         fim = {
-            Row {
-                if (busca.isNotBlank() && busca.trim() !in estado.buscas) BotaoIcone({ modelo.guardarBusca(busca) }) {
-                    Icon(painterResource(R.drawable.ic_bookmark_add), "Guardar esta busca")
-                }
-                if (busca.isNotEmpty()) BotaoIcone({ modelo.busca = "" }) { Icon(painterResource(REditor.drawable.ed_close), "Limpar busca") }
-                else BotaoIcone({ filtros = true }) { Icon(painterResource(R.drawable.ic_filter_list), "Filtros de busca") }
+            Row(Modifier.padding(end = 4.dp)) {
+                if (busca.isNotBlank() && busca.trim() !in estado.buscas) BotaoDeBarra(R.drawable.ic_bookmark_add, "Guardar esta busca") { modelo.guardarBusca(busca) }
+                if (busca.isNotEmpty()) BotaoDeBarra(REditor.drawable.ed_close, "Limpar busca") { modelo.busca = "" }
+                else BotaoDeBarra(R.drawable.ic_filter_list, "Filtros de busca") { filtros = true }
             }
         },
     )
@@ -198,7 +197,7 @@ private fun CampoDeBusca(estado: EstadoWiki, modelo: WikiViewModel) = Column {
             CHIPS.forEach { (nome, filtro) -> Filtro(nome, modelo.chip == filtro) { modelo.chip = filtro } }
             estado.buscas.forEach { guardada ->
                 InputChip(
-                    busca.trim() == guardada, { modelo.busca = guardada }, { Text(guardada) }, InputChipDefaults.shapes(),
+                    busca.trim() == guardada, { modelo.busca = guardada }, { Text(guardada) }, InputChipDefaults.shapes(), colors = InputChipDefaults.inputChipColors(trailingIconColor = MaterialTheme.colorScheme.onSurface),
                     trailingIcon = {
                         BotaoIcone({ modelo.esquecerBusca(guardada) }, Modifier.size(24.dp)) {
                             Icon(painterResource(REditor.drawable.ed_close), "Esquecer a busca $guardada", Modifier.size(18.dp))
@@ -209,7 +208,7 @@ private fun CampoDeBusca(estado: EstadoWiki, modelo: WikiViewModel) = Column {
         }
         // Fica fora da rolagem porque muda a ordem da lista, e não o que aparece nela.
         Box {
-            BotaoIcone({ ordenando = true }) { Icon(painterResource(R.drawable.ic_sort), "Ordem da lista") }
+            BotaoDeBarra(R.drawable.ic_sort, "Ordem da lista") { ordenando = true }
             Menu(ordenando, { ordenando = false }) {
                 listOf(Ordem.entries.map { ordem -> ItemDeMenu(ordem.nome, modelo.ordem == ordem) { modelo.ordenarPor(ordem) } })
             }
@@ -251,7 +250,7 @@ private fun Item(achado: Achado, propria: CorDaNota?, indice: Int, total: Int, e
         onLongClick = { vibrar.performHapticFeedback(HapticFeedbackType.LongPress); marcar() },
         trailingContent = if (!fixada && capa == null) null else { {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (fixada) Icon(painterResource(R.drawable.ic_push_pin), "Fixada", Modifier.size(20.dp), MaterialTheme.colorScheme.destaqueEmTexto)
+                if (fixada) Icon(painterResource(R.drawable.ic_push_pin), "Fixada", Modifier.size(20.dp), MaterialTheme.colorScheme.onSurface)
                 if (capa != null) Miniatura(if (documento.temPasta) documento.caminho / capa else documento.caminho, documento.modificadoEmMs, modelo, origem = origem)
             }
         } },

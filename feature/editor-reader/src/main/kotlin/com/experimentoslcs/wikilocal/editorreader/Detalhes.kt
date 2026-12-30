@@ -11,7 +11,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
@@ -55,13 +54,13 @@ internal fun PainelDetalhes(estado: EstadoEditor, fechar: () -> Unit) = PainelCo
             }
         }
         var tags by rememberSaveable { mutableStateOf(detalhes.tags.joinToString(", ")) }
-        OutlinedTextField(
+        CampoDeTexto(
             tags,
             { novo ->
                 tags = novo
                 estado.detalhes = estado.detalhes.copy(tags = novo.split(',').map { it.trim().trimStart('#') }.filter { it.isNotEmpty() }.distinct())
             },
-            Modifier.fillMaxWidth(), singleLine = true, label = { Text("Tags, separadas por vírgula") },
+            "Tags, separadas por vírgula", Modifier.fillMaxWidth(),
         )
         modelo?.campos?.forEach { campo ->
             val valor = detalhes.campos[campo.chave].orEmpty()
@@ -71,10 +70,10 @@ internal fun PainelDetalhes(estado: EstadoEditor, fechar: () -> Unit) = PainelCo
                 }
             }
             if (campo.tipo == TipoCampo.DATA) CampoData(campo, valor, mudar)
-            else OutlinedTextField(
+            else CampoDeTexto(
                 valor, { mudar(if (campo.tipo == TipoCampo.NUMERO) it.filter(Char::isDigit).take(5) else it) },
-                Modifier.fillMaxWidth(), singleLine = true, label = { Text(campo.nome) },
-                keyboardOptions = KeyboardOptions(keyboardType = when (campo.tipo) {
+                campo.nome, Modifier.fillMaxWidth(),
+                opcoes = KeyboardOptions(keyboardType = when (campo.tipo) {
                     TipoCampo.NUMERO -> KeyboardType.Number
                     TipoCampo.ENDERECO -> KeyboardType.Uri
                     else -> KeyboardType.Text

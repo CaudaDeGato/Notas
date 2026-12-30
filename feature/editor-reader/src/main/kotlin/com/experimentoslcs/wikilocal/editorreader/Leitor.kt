@@ -1,5 +1,10 @@
 package com.experimentoslcs.wikilocal.editorreader
 
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.geometry.Rect
@@ -13,7 +18,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +39,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.InlineTextContent
 import androidx.compose.foundation.text.appendInlineContent
@@ -246,8 +249,15 @@ class DocumentoMarkdown private constructor(internal val blocos: List<Node>, int
 class PosicaoDaLeitura { internal var bloco = -1; internal var desvio = 0 }
 
 internal class Contexto(val links: List<LinkInterno>, val acoes: AcoesLeitura)
+/** Mostrar com tachado o texto das caixas marcadas. Só muda a leitura; o arquivo fica como está. */
+val LocalRiscarMarcados = staticCompositionLocalOf { false }
+
+/** O texto é de um item marcado que deve aparecer riscado. */
+private val LocalRiscado = compositionLocalOf { false }
+
 internal val LocalContexto = compositionLocalOf<Contexto> { error("Sem leitura") }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun Leitura(
     corpo: String, acoes: AcoesLeitura, modifier: Modifier = Modifier, secao: String? = null,
@@ -289,8 +299,10 @@ fun Leitura(
     }
     val fora = if (rodape == null) Int.MAX_VALUE else documento.blocos.size + antes
     val inicios = remember(documento, antes) { listOf(0) + documento.quebras.sorted().map { it + antes } }
-    CompositionLocalProvider(LocalContexto provides Contexto(documento.links, acoes)) {
-        SelectionContainer(modifier) {
+    val bordas = remember { BordasDaSelecao() }
+    with(densidade) { bordas.emCima = 24.dp.toPx(); bordas.embaixo = (folga + 8.dp).toPx() }
+    CompositionLocalProvider(LocalContexto provides Contexto(documento.links, acoes), LocalBringIntoViewSpec provides bordas) {
+        SelectionContainer(modifier.esperarODedoAndar(bordas)) {
             LazyColumn(
                 Modifier.padding(horizontal = margem).cartoes(lista, inicios, fora),
                 state = lista,
@@ -517,7 +529,10 @@ private fun ListaDeItens(lista: Node) {
                     val marca = if (lista is OrderedList) "${(lista.markerStartNumber ?: 1) + i}." else "•"
                     Text(marca, Modifier.widthIn(min = 24.dp).padding(end = 8.dp), style = MaterialTheme.typography.bodyLarge)
                 }
-                Box(Modifier.padding(top = if (tarefa != null) 4.dp else 0.dp)) { Blocos(item, espaco = 6) }
+                Box(Modifier.padding(top = if (tarefa != null) 4.dp else 0.dp)) {
+                    // Cada subitem segue a própria caixa, e não a do item em que está.
+                    CompositionLocalProvider(LocalRiscado provides (tarefa?.isChecked == true && LocalRiscarMarcados.current)) { Blocos(item, espaco = 6) }
+                }
             }
         }
     }
@@ -632,10 +647,14 @@ private fun ImagemDaNota(no: Imagem) {
 internal fun Inline(no: Node, estilo: TextStyle, modifier: Modifier = Modifier, linhas: Int = Int.MAX_VALUE, aoMedir: (TextLayoutResult) -> Unit = {}) {
     val contexto = LocalContexto.current
     val cores = MaterialTheme.colorScheme
-    val texto = remember(no, contexto, cores) {
+    val riscado = LocalRiscado.current
+    val texto = remember(no, contexto, cores, riscado) {
         buildAnnotatedString {
             inline(no, contexto, EstilosInline(
-                link = SpanStyle(color = cores.destaqueEmTexto, textDecoration = TextDecoration.Underline),
+                link = SpanStyle(
+                    color = cores.destaqueEmTexto,
+                    textDecoration = if (riscado) TextDecoration.combine(listOf(TextDecoration.Underline, TextDecoration.LineThrough)) else TextDecoration.Underline,
+                ),
                 interno = SpanStyle(color = cores.destaqueEmTexto, fontWeight = FontWeight.SemiBold),
                 quebrado = SpanStyle(color = cores.error, fontWeight = FontWeight.SemiBold),
                 codigo = SpanStyle(fontFamily = FontFamily.Monospace, background = cores.surfaceContainerHighest),
@@ -643,7 +662,7 @@ internal fun Inline(no: Node, estilo: TextStyle, modifier: Modifier = Modifier, 
             ))
         }
     }
-    if (texto.isNotEmpty()) Text(texto, modifier, style = estilo, inlineContent = chipsDeCor(texto, estilo), maxLines = linhas, overflow = TextOverflow.Ellipsis, onTextLayout = aoMedir)
+    if (texto.isNotEmpty()) Text(texto, modifier, style = if (riscado) estilo.copy(textDecoration = TextDecoration.LineThrough) else estilo, inlineContent = chipsDeCor(texto, estilo), maxLines = linhas, overflow = TextOverflow.Ellipsis, onTextLayout = aoMedir)
 }
 
 private const val COR = "cor "

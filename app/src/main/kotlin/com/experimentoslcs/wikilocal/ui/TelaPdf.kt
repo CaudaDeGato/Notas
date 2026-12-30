@@ -1,5 +1,8 @@
 package com.experimentoslcs.wikilocal.ui
 
+import com.experimentoslcs.wikilocal.editorreader.AlternarDeBarra
+import com.experimentoslcs.wikilocal.editorreader.BotaoDeBarra
+import com.experimentoslcs.wikilocal.editorreader.CampoDeTexto
 import com.experimentoslcs.wikilocal.editorreader.molaFirme
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -18,11 +21,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import com.experimentoslcs.wikilocal.editorreader.Botao
-import androidx.compose.material3.Icon
-import com.experimentoslcs.wikilocal.editorreader.BotaoIcone
-import com.experimentoslcs.wikilocal.editorreader.BotaoAlternar
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -40,7 +39,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -108,12 +106,12 @@ fun TelaPdf(aberto: ArquivoAberto, modelo: WikiViewModel) {
 private fun PedidoDeSenha(errou: Boolean, aoEnviar: (String) -> Unit) = Column(Modifier.padding(24.dp)) {
     var digitada by remember { mutableStateOf("") }
     Text("Este PDF tem senha", style = MaterialTheme.typography.titleMedium)
-    OutlinedTextField(
-        digitada, { digitada = it }, Modifier.fillMaxWidth().padding(vertical = 12.dp), singleLine = true, isError = errou,
-        label = { Text("Senha") }, supportingText = if (errou) { { Text("A senha não confere.") } } else null,
-        visualTransformation = PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions { if (digitada.isNotEmpty()) aoEnviar(digitada) },
+    CampoDeTexto(
+        digitada, { digitada = it }, "Senha", Modifier.fillMaxWidth().padding(vertical = 12.dp), erro = errou,
+        apoio = if (errou) { { Text("A senha não confere.") } } else null,
+        transformar = PasswordVisualTransformation(),
+        opcoes = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+        acoes = KeyboardActions { if (digitada.isNotEmpty()) aoEnviar(digitada) },
     )
     Botao({ aoEnviar(digitada) }, enabled = digitada.isNotEmpty()) { Text("Abrir") }
 }
@@ -137,8 +135,8 @@ private fun PdfCompleto(aberto: ArquivoAberto, documento: PdfDocument, paginaPed
     MolduraDoArquivo(
         aberto, modelo, "Página $atual de $total",
         acoes = {
-            BotaoAlternar(buscando, { buscando = it }) { Icon(painterResource(REditor.drawable.ed_search), "Buscar no PDF") }
-            BotaoIcone({ modelo.copiarLink(aberto.caminho, Recorte.Pagina(atual)) }) { Icon(painterResource(REditor.drawable.ed_link), "Copiar link da página") }
+            AlternarDeBarra(REditor.drawable.ed_search, "Buscar no PDF", buscando) { buscando = it }
+            BotaoDeBarra(REditor.drawable.ed_link, "Copiar link da página") { modelo.copiarLink(aberto.caminho, Recorte.Pagina(atual)) }
         },
     ) {
         Column {
@@ -187,8 +185,8 @@ private fun BuscaNoPdf(documento: PdfDocument, visor: PdfViewerState) {
             termo, { termo = it }, "Buscar no PDF", Modifier.weight(1f).focusRequester(foco), acoes = KeyboardActions { teclado.clearFocus() },
             fim = { if (termo.isNotBlank() && achados != null) Text(if (quantos == 0) "nada" else "${escolhido + 1} de $quantos", Modifier.padding(end = 16.dp), style = MaterialTheme.typography.labelMedium) },
         )
-        BotaoIcone({ andar(-1) }, enabled = quantos > 0) { Icon(painterResource(REditor.drawable.ed_keyboard_arrow_up), "Achado anterior") }
-        BotaoIcone({ andar(1) }, enabled = quantos > 0) { Icon(painterResource(REditor.drawable.ed_keyboard_arrow_down), "Próximo achado") }
+        BotaoDeBarra(REditor.drawable.ed_keyboard_arrow_up, "Achado anterior", enabled = quantos > 0) { andar(-1) }
+        BotaoDeBarra(REditor.drawable.ed_keyboard_arrow_down, "Próximo achado", enabled = quantos > 0) { andar(1) }
     }
 }
 

@@ -1,5 +1,9 @@
 package com.experimentoslcs.wikilocal.ui
 
+import androidx.compose.material3.ShortNavigationBarItemDefaults
+import androidx.compose.runtime.CompositionLocalProvider
+import com.experimentoslcs.wikilocal.editorreader.coresDaBarra
+import com.experimentoslcs.wikilocal.editorreader.LocalRiscarMarcados
 import com.experimentoslcs.wikilocal.editorreader.LocalCobertura
 import com.experimentoslcs.wikilocal.editorreader.NumeroQueRola
 import com.experimentoslcs.wikilocal.editorreader.Origem
@@ -10,13 +14,11 @@ import com.experimentoslcs.wikilocal.editorreader.molaFirme
 import com.experimentoslcs.wikilocal.editorreader.origem
 import com.experimentoslcs.wikilocal.editorreader.rememberOrigem
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -33,7 +35,6 @@ import com.experimentoslcs.wikilocal.editorreader.R as REditor
 import com.experimentoslcs.wikilocal.editorreader.BarraDeBaixo
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ShortNavigationBarItem
-import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.Button
@@ -98,8 +99,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
@@ -131,9 +130,10 @@ private enum class Aba(val nome: String, @param:DrawableRes val icone: Int) {
 }
 
 @Composable
-fun App(modelo: WikiViewModel, pedidoDeBackup: Int = 0) {
+fun App(modelo: WikiViewModel, pedidoDeBackup: Int = 0) = CompositionLocalProvider(LocalRiscarMarcados provides Ajustes.riscarMarcados) {
     val estado by modelo.estado.collectAsStateWithLifecycle()
     val avisos = remember { SnackbarHostState() }
+    val abertura = rememberAbertura(estado.lendo && estado.pastaWiki != null)
     LaunchedEffect(estado.mensagem, estado.desfazer) {
         val mensagem = estado.mensagem ?: return@LaunchedEffect
         val desfazer = estado.desfazer
@@ -200,7 +200,7 @@ fun App(modelo: WikiViewModel, pedidoDeBackup: Int = 0) {
         }
         Pilha(telas) {
             if (estado.pastaWiki == null) BoasVindas { escolher(Pasta.WIKI) }
-            else TelaPrincipal(aba, { aba = it }, estado, modelo, escolher) { adicionando = true }
+            else TelaPrincipal(aba, { aba = it }, estado, modelo, abertura, escolher) { adicionando = true }
         }
         // Embaixo, para não cobrir Voltar e Salvar, mas acima da barra das abas e da barra de formatação.
         val folga = when {
@@ -295,7 +295,7 @@ private fun BoasVindas(aoEscolher: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TelaPrincipal(
-    aba: Aba, mudarAba: (Aba) -> Unit, estado: EstadoWiki, modelo: WikiViewModel, escolher: (Pasta) -> Unit,
+    aba: Aba, mudarAba: (Aba) -> Unit, estado: EstadoWiki, modelo: WikiViewModel, abertura: Abertura, escolher: (Pasta) -> Unit,
     adicionar: () -> Unit,
 ) {
     val ilhas = remember(estado.catalogo) { Ligacoes(estado.catalogo).let { l -> estado.catalogo.documentos.count(l::ehIlha) } }
@@ -307,12 +307,12 @@ private fun TelaPrincipal(
     // Uma barra por aba, para que a rolagem de uma não encolha o título da outra.
     val rolagem = key(aba) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior() }
     Scaffold(Modifier.nestedScroll(rolagem.nestedScrollConnection), topBar = {
-        LargeFlexibleTopAppBar({ TituloDaAba(aba.titulo, estado.lendo) }, actions = {
+        LargeFlexibleTopAppBar({ TituloDaAba(aba.titulo, abertura) }, actions = {
             AnimatedContent(aba, transitionSpec = { fadeIn(molaFirme()) togetherWith fadeOut(molaFirme()) }, label = "visualização") { vista ->
                 if (vista == Aba.ENTRADA) BotaoDeVisualizacao(modelo.visualDaEntrada, modelo::verEntradaComo)
                 if (vista == Aba.WIKI) BotaoDeVisualizacao(modelo.visualDaWiki, modelo::verWikiComo)
             }
-        }, scrollBehavior = rolagem)
+        }, scrollBehavior = rolagem, colors = coresDaBarra())
     }, bottomBar = {
         // Desce quando um cartão se abre, e volta com ele.
         Box(Modifier.graphicsLayer { translationY = size.height * cobertura().coerceIn(0f, 1f) }) {
@@ -405,10 +405,16 @@ private fun TelaPrincipal(
                             item { NomeDaSecao("Nota") }
                             item {
                                 val contexto = LocalContext.current
-                                ItemComChave(
-                                    "Sumário no menu", Ajustes.sumarioNoMenu, { Ajustes.mudarSumario(contexto, it) }, 0, 1,
-                                    detalhe = "O ícone do sumário sai da barra da nota e vai para o menu de três pontos",
-                                )
+                                Column(verticalArrangement = Arrangement.spacedBy(ESPACO_DA_LISTA)) {
+                                    ItemComChave(
+                                        "Sumário no menu", Ajustes.sumarioNoMenu, { Ajustes.mudarSumario(contexto, it) }, 0, 2,
+                                        detalhe = "O ícone do sumário sai da barra da nota e vai para o menu de três pontos",
+                                    )
+                                    ItemComChave(
+                                        "Riscar itens marcados", Ajustes.riscarMarcados, { Ajustes.mudarRiscar(contexto, it) }, 1, 2,
+                                        detalhe = "O texto das caixas de seleção marcadas aparece com tachado",
+                                    )
+                                }
                             }
                             item {
                                 Secao("Pastas", listOf(
@@ -438,17 +444,16 @@ private fun TelaPrincipal(
     }
 }
 
-/** A linha de carregamento vai do título até a margem direita e, por ficar na barra, não empurra a lista. */
+/** Durante a abertura, o ícone e "Carregando" ficam no lugar do título, sem empurrar a lista. */
 @Composable
-private fun TituloDaAba(titulo: String, lendo: Boolean) = Row(Modifier.fillMaxWidth().padding(end = 8.dp), Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
-    AnimatedContent(titulo, transitionSpec = { fadeIn(tween(160, delayMillis = 90)) togetherWith fadeOut(tween(90)) }, label = "título da aba") {
+private fun TituloDaAba(titulo: String, abertura: Abertura) {
+    val nome = @Composable { texto: String ->
         // O nome mais comprido do app só cabe em uma linha com a letra menor.
         val letra = LocalTextStyle.current
-        Text(it, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = letra.fontSize, stepSize = 0.5.sp))
+        Text(texto, maxLines = 1, overflow = TextOverflow.Ellipsis, autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = letra.fontSize, stepSize = 0.5.sp))
     }
-    AnimatedVisibility(lendo, Modifier.weight(1f), enter = fadeIn(molaFirme()) + expandHorizontally(molaFirme(), Alignment.Start), exit = fadeOut(molaFirme())) {
-        LinearWavyProgressIndicator(Modifier.fillMaxWidth().semantics { contentDescription = "Lendo os arquivos" })
-    }
+    if (abertura.ativa) TituloAbrindo(abertura) { nome(titulo) }
+    else AnimatedContent(titulo, transitionSpec = { fadeIn(tween(160, delayMillis = 90)) togetherWith fadeOut(tween(90)) }, label = "título da aba") { nome(it) }
 }
 
 @Composable
@@ -480,6 +485,7 @@ private fun BarraDasAbas(aba: Aba, mudarAba: (Aba) -> Unit, naEntrada: Int, pend
                 }) { Icon(painterResource(item.icone), null) }
             },
             label = { Text(item.nome, maxLines = 1, softWrap = false) },
+            colors = MaterialTheme.colorScheme.onSurface.let { ShortNavigationBarItemDefaults.colors(selectedTextColorTopIconPosition = it, unselectedIconColor = it, unselectedTextColor = it) },
         )
     }
 }
