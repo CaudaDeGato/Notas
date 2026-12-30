@@ -129,6 +129,7 @@ class NotaEmPdf(private val folhas: Folhas, private val imagem: (String) -> Bitm
             }
             is FencedCodeBlock -> codigo(no.literal, x)
             is IndentedCodeBlock -> codigo(no.literal, x)
+            is GrupoDeBotoes -> paragrafo(no.botoes.joinToString("\n") { it.porExtenso() }, CORPO, x)
             is HtmlBlock -> codigo(no.literal, x)
             is ThematicBreak -> {
                 garantir(20f)

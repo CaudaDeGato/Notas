@@ -1,5 +1,6 @@
 package com.experimentoslcs.wikilocal.editorreader
 
+import com.experimentoslcs.wikilocal.indexgraph.BotaoDaNota
 import com.experimentoslcs.wikilocal.indexgraph.CartaoQueFecha
 import com.experimentoslcs.wikilocal.indexgraph.QuebraDeCartao
 
@@ -45,6 +46,13 @@ object Realce {
         fun por(r: IntRange, estilo: Estilo, nivel: Int = 0) { saida += Trecho(base + r.first, base + r.last + 1, estilo, nivel) }
         if (DIVISORIA.matches(linha)) return por(linha.indices, Estilo.MARCA)
         if (QuebraDeCartao.ehMarca(linha) || CartaoQueFecha.ehMarca(linha)) return por(linha.indexOf('&')..linha.indexOf(';'), Estilo.ESPACO)
+        BotaoDaNota.ler(linha)?.let { botao ->
+            val marca = linha.indexOf('&')..linha.indexOf(';')
+            por(marca, Estilo.ESPACO)
+            val inicio = linha.indexOf(botao.conteudo, marca.last + 1)
+            if (botao.tipo != BotaoDaNota.Tipo.COPIAR) por(inicio until inicio + botao.conteudo.length, if (botao.tipo == BotaoDaNota.Tipo.LINK) Estilo.LINK else Estilo.LINK_INTERNO)
+            return
+        }
         TITULO.find(linha)?.let {
             por(linha.indices, Estilo.TITULO, it.groupValues[1].length)
             por(it.groups[1]!!.range, Estilo.MARCA)

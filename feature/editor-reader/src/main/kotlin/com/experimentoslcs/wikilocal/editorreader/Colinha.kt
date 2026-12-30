@@ -88,6 +88,13 @@ internal val COLINHA = listOf(
         Exemplo("Nota de rodapé", "A receita é antiga[^1]. A calda é nova[^calda].\n\n[^1]: Do caderno da família.\n\n[^calda]: De uma revista.",
             "Pode ser número ou nome. O texto aparece no lugar em que foi escrito."),
     )),
+    Grupo("Botões", listOf(
+        Exemplo("Botão de copiar", "&bcopiar; casa2026 | Senha do Wi-Fi", "Depois da barra vem o nome do botão. Sem nome, ele mostra o próprio texto."),
+        Exemplo("Botão de link", "&blink; pt.wikipedia.org | Abrir a Wikipédia", "Abre uma página da internet."),
+        Exemplo("Botão de nota", "&bnota; [[itm_exemplo|Bolo de fubá]] | Ver a receita", "O botão Botão, na barra do editor, mostra a lista de notas e preenche o código."),
+        Exemplo("Botões lado a lado", "&bcopiar; casa2026 | Wi-Fi\n&bcopiar; 1234 | Portão",
+            "Cada botão fica sozinho em uma linha. Em linhas seguidas, aparecem lado a lado; com uma linha vazia no meio, um embaixo do outro. São marcas só deste app: em outros programas, aparecem escritas."),
+    )),
     Grupo("Blocos", listOf(
         Exemplo("Citação", "> Quem tem pressa come cru.\n>\n> > Citação dentro de outra."),
         Exemplo("Citação com lista e autor", "> Para um bom café:\n>\n> - água quente\n> - pó fresco\n>\n> *Dona Maria*", "Um > sozinho separa as partes."),

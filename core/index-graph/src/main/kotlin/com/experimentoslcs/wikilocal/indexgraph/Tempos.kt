@@ -32,6 +32,8 @@ object Tempos {
             when {
                 aberta != null -> { if (limpa.startsWith(aberta)) cerca = null; linha }
                 limpa.startsWith("```") || limpa.startsWith("~~~") -> { cerca = limpa.take(3); linha }
+                // Um botão copia o texto como foi escrito.
+                BotaoDaNota.ler(linha) != null -> linha
                 else -> DURACAO.replace(linha) { m ->
                     val segundos = segundos(m)
                     if (segundos == null) m.value else "[${m.value}]($ESQUEMA$segundos)"

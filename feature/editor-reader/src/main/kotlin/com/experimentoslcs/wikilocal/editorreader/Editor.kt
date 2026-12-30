@@ -86,14 +86,16 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.experimentoslcs.wikilocal.indexgraph.BotaoDaNota
 import java.time.LocalDate
 
 /** Um documento da wiki que pode ser ligado pelo editor. */
 data class DestinoDeLink(val chave: String, val titulo: String, val detalhe: String, val secoes: List<String>)
 
-private data class PedidoDeLink(val destino: DestinoDeLink, val secao: String?, val emCartao: Boolean)
+/** [botao] é o nome escolhido para o botão, ou vazio; nulo quando o pedido é de um link comum. */
+private data class PedidoDeLink(val destino: DestinoDeLink, val secao: String?, val emCartao: Boolean, val botao: String? = null)
 
-internal enum class Janela { LINK, INTERNO, TABELA, SUMARIO, DETALHES, EMAIL, TELEFONE, MAPA }
+internal enum class Janela { LINK, INTERNO, TABELA, SUMARIO, DETALHES, EMAIL, TELEFONE, MAPA, BOTAO, NOTA_DO_BOTAO }
 
 private enum class Contato(val nome: String, val campo: String, val janela: Janela, val teclado: KeyboardType, val montar: (String) -> String) {
     EMAIL("E-mail", "Endereço de e-mail", Janela.EMAIL, KeyboardType.Email, Comandos::enderecoDeEmail),
@@ -115,7 +117,7 @@ class JanelasDoEditor internal constructor(aberta: Janela?) {
     internal fun fechar() { aberta = null }
 
     /** Um painel de tela inteira está na frente da nota. */
-    val cobrindo: Boolean get() = aberta == Janela.INTERNO || aberta == Janela.SUMARIO || aberta == Janela.DETALHES
+    val cobrindo: Boolean get() = aberta == Janela.INTERNO || aberta == Janela.NOTA_DO_BOTAO || aberta == Janela.SUMARIO || aberta == Janela.DETALHES
 }
 
 /** Uma por edição: [editor] nulo é a leitura. */
@@ -177,10 +179,12 @@ fun PaineisDoEditor(
     mostrarColinha: Boolean, aoFecharColinha: () -> Unit,
 ) {
     var pedido by remember { mutableStateOf<PedidoDeLink?>(null) }
+    var nomeDoBotao by rememberSaveable { mutableStateOf("") }
     LaunchedEffect(pedido) {
-        val (destino, secao, emCartao) = pedido ?: return@LaunchedEffect
+        val (destino, secao, emCartao, botao) = pedido ?: return@LaunchedEffect
         montarLink(destino, secao)?.let { texto ->
-            estado.aplicar { e ->
+            if (botao != null) estado.aplicar { Comandos.botao(it, BotaoDaNota(BotaoDaNota.Tipo.NOTA, texto, botao)) }
+            else estado.aplicar { e ->
                 // Se a janela foi aberta digitando `[[`, o link substitui esses colchetes.
                 val abriu = e.inicio == e.fim && e.texto.startsWith("[[", e.inicio - 2)
                 val lugar = if (abriu) e.copy(inicio = e.inicio - 2) else e
@@ -191,12 +195,14 @@ fun PaineisDoEditor(
     }
     val fechar = janelas::fechar
     Camada(janelas.aberta == Janela.INTERNO, fechar) { PainelLinkInterno(destinos, fechar) { pedido = it; fechar() } }
+    Camada(janelas.aberta == Janela.NOTA_DO_BOTAO, fechar) { PainelLinkInterno(destinos, fechar, paraBotao = true) { pedido = it.copy(emCartao = false, botao = nomeDoBotao); fechar() } }
     Camada(janelas.aberta == Janela.SUMARIO, fechar) { PainelSumario(estado, fechar) }
     Camada(janelas.aberta == Janela.DETALHES, fechar) { PainelDetalhes(estado, fechar) }
     Camada(mostrarColinha, aoFecharColinha) { PainelColinha(aoFecharColinha) }
     when (val janela = janelas.aberta) {
         Janela.LINK -> JanelaLink(estado, fechar)
         Janela.TABELA -> JanelaTabela(estado, fechar)
+        Janela.BOTAO -> JanelaBotao(estado, fechar) { nome -> nomeDoBotao = nome; janelas.aberta = Janela.NOTA_DO_BOTAO }
         else -> Contato.entries.firstOrNull { it.janela == janela }?.let { JanelaContato(it, estado, fechar) }
     }
 }
@@ -370,6 +376,7 @@ private fun BarraDeFormatacao(estado: EstadoEditor, habilitado: Boolean, aoAnexa
             Botao(R.drawable.ed_fechar_cartao, "Cartão que fecha", aoTocar = acao(Comandos::cartaoQueFecha))
             Botao(R.drawable.ed_data_array, "Ligar a outra nota") { abrir(Janela.INTERNO) }
             Botao(R.drawable.ed_link, "Link da internet") { abrir(Janela.LINK) }
+            Botao(R.drawable.ed_ads_click, "Botão") { abrir(Janela.BOTAO) }
             Box {
                 Botao(R.drawable.ed_contact_mail, "E-mail, telefone e mapa") { contato = true }
                 Menu(contato, { contato = false }) { listOf(Contato.entries.map { c -> ItemDeMenu(c.nome) { abrir(c.janela) } }) }
@@ -464,10 +471,45 @@ private fun JanelaLink(estado: EstadoEditor, fechar: () -> Unit) {
         },
         confirmButton = {
             BotaoTexto({
-                val completo = if (Regex("^[a-zA-Z][\\w+.-]*:.*").matches(endereco)) endereco else "https://$endereco"
-                estado.aplicar { Comandos.linkExterno(it, rotulo, completo) }
+                estado.aplicar { Comandos.linkExterno(it, rotulo, BotaoDaNota.completarEndereco(endereco)) }
                 fechar()
             }, enabled = endereco.isNotBlank()) { Text("Inserir") }
+        },
+        dismissButton = { BotaoTexto(fechar) { Text("Cancelar") } },
+    )
+}
+
+/** Um botão para copiar, para abrir um endereço ou para abrir outra nota. [escolherNota] recebe o nome e mostra a lista de notas. */
+@Composable
+private fun JanelaBotao(estado: EstadoEditor, fechar: () -> Unit, escolherNota: (nome: String) -> Unit) {
+    val s = estado.valor.selection
+    val selecionado = estado.texto.substring(s.min, s.max).trim().takeIf { '\n' !in it }.orEmpty()
+    val ehEndereco = Regex("https?://\\S+").matches(selecionado)
+    var tipo by rememberSaveable { mutableStateOf(if (ehEndereco) BotaoDaNota.Tipo.LINK else BotaoDaNota.Tipo.COPIAR) }
+    var texto by rememberSaveable { mutableStateOf(if (ehEndereco) "" else selecionado) }
+    var endereco by rememberSaveable { mutableStateOf(if (ehEndereco) selecionado else "") }
+    var nome by rememberSaveable { mutableStateOf("") }
+    val conteudo = (if (tipo == BotaoDaNota.Tipo.LINK) endereco else texto).trim()
+    AlertDialog(
+        onDismissRequest = fechar,
+        title = { Text("Botão") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Escolha(listOf(BotaoDaNota.Tipo.COPIAR to "Copiar", BotaoDaNota.Tipo.LINK to "Link", BotaoDaNota.Tipo.NOTA to "Nota"), tipo, preencher = true) { tipo = it }
+                when (tipo) {
+                    BotaoDaNota.Tipo.COPIAR -> CampoDeTexto(texto, { texto = it }, "Texto para copiar")
+                    BotaoDaNota.Tipo.LINK -> CampoDeTexto(endereco, { endereco = it.trim() }, "Endereço na internet", opcoes = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                    BotaoDaNota.Tipo.NOTA -> Unit
+                }
+                CampoDeTexto(nome, { nome = it }, "Nome do botão (opcional)")
+            }
+        },
+        confirmButton = {
+            if (tipo == BotaoDaNota.Tipo.NOTA) BotaoTexto({ escolherNota(nome) }) { Text("Escolher a nota") }
+            else {
+                val botao = BotaoDaNota(tipo, conteudo, nome)
+                BotaoTexto({ estado.aplicar { Comandos.botao(it, botao) }; fechar() }, enabled = BotaoDaNota.ler(botao.paraTexto()) != null) { Text("Inserir") }
+            }
         },
         dismissButton = { BotaoTexto(fechar) { Text("Cancelar") } },
     )
@@ -500,13 +542,13 @@ private fun JanelaContato(contato: Contato, estado: EstadoEditor, fechar: () -> 
 }
 
 @Composable
-private fun PainelLinkInterno(destinos: List<DestinoDeLink>, fechar: () -> Unit, escolher: (PedidoDeLink) -> Unit) {
+private fun PainelLinkInterno(destinos: List<DestinoDeLink>, fechar: () -> Unit, paraBotao: Boolean = false, escolher: (PedidoDeLink) -> Unit) {
     var filtro by rememberSaveable { mutableStateOf("") }
     var destino by remember { mutableStateOf<DestinoDeLink?>(null) }
     var emCartao by rememberSaveable { mutableStateOf(false) }
     val escolhido = destino
-    PainelComLista(escolhido?.titulo ?: "Ligar a outra nota", "Cancelar", fechar) {
-        Escolha(listOf(false to "No texto", true to "Em cartão"), emCartao) { emCartao = it }
+    PainelComLista(escolhido?.titulo ?: if (paraBotao) "Nota do botão" else "Ligar a outra nota", "Cancelar", fechar) {
+        if (!paraBotao) Escolha(listOf(false to "No texto", true to "Em cartão"), emCartao) { emCartao = it }
         if (escolhido == null) {
             val foco = remember { FocusRequester() }
             LaunchedEffect(Unit) { foco.requestFocus() }

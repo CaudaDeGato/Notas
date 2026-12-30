@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -89,8 +90,10 @@ fun Botao(aoTocar: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean =
     Button(aoTocar, ButtonDefaults.shapes(), modifier, enabled, content = conteudo)
 
 @Composable
-fun BotaoTonal(aoTocar: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, conteudo: @Composable RowScope.() -> Unit) =
-    FilledTonalButton(aoTocar, ButtonDefaults.shapes(), modifier, enabled, content = conteudo)
+fun BotaoTonal(
+    aoTocar: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, cores: ButtonColors = ButtonDefaults.filledTonalButtonColors(),
+    conteudo: @Composable RowScope.() -> Unit,
+) = FilledTonalButton(aoTocar, ButtonDefaults.shapes(), modifier, enabled, colors = cores, content = conteudo)
 
 @Composable
 fun BotaoContorno(aoTocar: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, conteudo: @Composable RowScope.() -> Unit) =

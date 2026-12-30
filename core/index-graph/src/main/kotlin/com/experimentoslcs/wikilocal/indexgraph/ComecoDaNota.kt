@@ -22,12 +22,14 @@ object ComecoDaNota {
     private const val LIMITE = 400
 
     /** O título `#` do começo, quando repete o nome da nota, fica de fora. */
-    fun ler(titulo: String, corpo: String): String {
-        val trecho = StringBuilder(QuebraDeCartao.tirar(corpo.take(LIDO)))
+    fun ler(titulo: String, corpo: String): String = BotaoDaNota.protegendo(corpo.take(LIDO), BotaoDaNota::rotulo) { comeco(titulo, it) }.take(LIMITE).trim()
+
+    private fun comeco(titulo: String, corpo: String): String {
+        val trecho = StringBuilder(QuebraDeCartao.tirar(corpo))
         LeitorLinks.encontrar(trecho.toString()).asReversed().forEach { trecho.replace(it.posicao.first, it.posicao.last + 1, it.rotulo) }
         val documento = markdown.parse(trecho.toString())
         (documento.firstChild as? Heading)?.takeIf { it.level == 1 && texto(it).trim().equals(titulo.trim(), ignoreCase = true) }?.unlink()
-        return blocos(documento).flatMap { it.lines() }.map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n").take(LIMITE).trim()
+        return blocos(documento).flatMap { it.lines() }.map { it.trim() }.filter { it.isNotEmpty() }.joinToString("\n")
     }
 
     private fun blocos(no: Node): List<String> = no.filhos().flatMap { filho ->

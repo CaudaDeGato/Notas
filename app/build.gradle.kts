@@ -11,8 +11,8 @@ android {
         applicationId = "com.experimentoslcs.wikilocal"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 29
-        versionName = "0.21.0"
+        versionCode = 30
+        versionName = "0.22.0"
     }
     // O APK entregue: só arm64, que é o do Galaxy S25 FE, sem o código das bibliotecas que o app não usa.
     // Aqui ele sai com a chave de depuração da máquina. O workflow o assina de novo com a chave do app, que fica nos segredos do GitHub.

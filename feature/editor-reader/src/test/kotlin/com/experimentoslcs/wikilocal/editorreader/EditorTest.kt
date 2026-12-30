@@ -2,6 +2,7 @@ package com.experimentoslcs.wikilocal.editorreader
 
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.experimentoslcs.wikilocal.indexgraph.BotaoDaNota
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -242,6 +243,36 @@ class EditorTest {
         assertEquals(2, d.blocos[1].firstChild.sourceSpans.first().lineIndex)
         assertEquals(listOf(Estilo.ESPACO to "&nc;"), Realce.trechos("  &nc;\nx &nc;").map { it.estilo to "  &nc;\nx &nc;".substring(it.inicio, it.fim) })
         assertEquals(listOf("Novo cartão", "Cartão que abre e fecha"), procurarNaColinha("&nc;").flatMap { g -> g.exemplos.map { it.nome } })
+    }
+
+    @Test fun `botoes em linhas seguidas viram um bloco so`() {
+        fun partes(texto: String) = DocumentoMarkdown.ler(texto).let { d -> d.blocos.map { b -> (b as? GrupoDeBotoes)?.botoes?.map { it.rotulo } ?: textoPuro(b, d.links) } }
+        assertEquals(listOf("a", listOf("x", "N"), listOf("Bolo"), "b"), partes("a\n&bcopiar; x\n&blink; y.com | N\n\n&bnota; [[itm_a1|Bolo]]\nb"))
+        assertEquals(listOf("a &bcopiar; x"), partes("a &bcopiar; x"))
+        assertEquals(listOf("&bcopiar;"), partes("&bcopiar;"))
+        // Dentro de um item de lista, e sem mudar a linha da tarefa seguinte.
+        val d = DocumentoMarkdown.ler("- [ ] x\n  &bcopiar; y\n- [ ] [[itm_a1|z]]")
+        assertEquals(1, d.blocos.size)
+        assertEquals(1, d.blocos[0].firstChild.filhos().filterIsInstance<GrupoDeBotoes>().size)
+        assertEquals(2, d.blocos[0].lastChild.sourceSpans.first().lineIndex)
+        assertEquals(listOf("N"), resumir(DocumentoMarkdown.ler("&bcopiar; x | N").blocos, emptyList()).map { it.texto })
+        fun r(t: String) = Realce.trechos(t).map { it.estilo to t.substring(it.inicio, it.fim) }
+        assertEquals(listOf(Estilo.ESPACO to "&bcopiar;"), r("&bcopiar; **x** | N"))
+        assertEquals(listOf(Estilo.ESPACO to "&bnota;", Estilo.LINK_INTERNO to "[[itm_a1|z]]"), r("&bnota; [[itm_a1|z]] | N"))
+        assertEquals(listOf("Botão de copiar", "Botões lado a lado"), procurarNaColinha("&bcopiar;").flatMap { g -> g.exemplos.map { it.nome } })
+    }
+
+    @Test fun `por um botao na nota`() {
+        val x = BotaoDaNota(BotaoDaNota.Tipo.COPIAR, "x")
+        ida("¦", "&bcopiar; x\n¦") { Comandos.botao(it, x) }
+        // O segundo fica ao lado do primeiro.
+        ida("&bcopiar; y\n¦", "&bcopiar; y\n&bcopiar; x\n¦") { Comandos.botao(it, x) }
+        ida("&bcopiar; ¦y", "&bcopiar; y\n&bcopiar; x\n¦") { Comandos.botao(it, x) }
+        ida("a¦b\nc", "ab\n\n&bcopiar; x\n¦\nc") { Comandos.botao(it, x) }
+        ida("a\n¦\nc", "a\n\n&bcopiar; x\n¦\nc") { Comandos.botao(it, x) }
+        ida("|a|\n|-|\n|b¦|", "|a|\n|-|\n|b|\n\n&bcopiar; x\n¦") { Comandos.botao(it, x) }
+        ida("a\n\n‹x›", "a\n\n&bcopiar; x\n¦") { Comandos.botao(it, x) }
+        ida("senha ‹x›", "senha x\n\n&bcopiar; x\n¦") { Comandos.botao(it, x) }
     }
 
     @Test fun `marca de fechar vale para o cartao inteiro`() {

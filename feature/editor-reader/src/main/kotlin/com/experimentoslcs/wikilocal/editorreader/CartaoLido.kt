@@ -197,6 +197,7 @@ internal fun resumir(blocos: List<Node>, links: List<LinkInterno>): List<LinhaDo
         }
         is FencedCodeBlock -> simples(restaurar(no.literal, links))
         is IndentedCodeBlock -> simples(restaurar(no.literal, links))
+        is GrupoDeBotoes -> no.botoes.map { LinhaDoResumo(it.rotulo) }
         is HtmlBlock -> simples(no.literal)
         is TableBlock -> no.filhos().flatMap { it.filhos() }.filterIsInstance<TableRow>()
             .map { linha -> LinhaDoResumo(linha.filhos().filterIsInstance<TableCell>().joinToString("  ") { textoVisto(it, links).replace('\n', ' ') }) }

@@ -25,7 +25,7 @@ object NotaEmTexto {
             porcoes?.let { "Rende $it ${if (it == 1) "porção" else "porções"}" },
             campos["tempo_minutos"]?.toIntOrNull()?.takeIf { it > 0 }?.let { "Tempo: ${duracao(it)}" },
         ).joinToString("\n")
-        val limpo = limpar(QuebraDeCartao.tirar(corpo.replace("\r\n", "\n"))).lines().dropWhile { it.isBlank() || it.trim('*', ' ') == titulo.trim() }.joinToString("\n")
+        val limpo = BotaoDaNota.protegendo(corpo.replace("\r\n", "\n"), BotaoDaNota::porExtenso) { limpar(QuebraDeCartao.tirar(it)) }.lines().dropWhile { it.isBlank() || it.trim('*', ' ') == titulo.trim() }.joinToString("\n")
             .trimStart(' ', '\n').trimEnd() // o recuo feito com &emsp; fica
         return listOf(
             "*${titulo.trim()}*", resumo, limpo,

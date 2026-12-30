@@ -21,6 +21,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -41,6 +42,9 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.selection.DisableSelection
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Card
@@ -104,6 +108,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.experimentoslcs.wikilocal.indexgraph.BotaoDaNota
 import com.experimentoslcs.wikilocal.indexgraph.CartaoQueFecha
 import com.experimentoslcs.wikilocal.indexgraph.CorEscrita
 import com.experimentoslcs.wikilocal.indexgraph.LeitorLinks
@@ -128,6 +133,7 @@ import org.commonmark.ext.task.list.items.TaskListItemsExtension
 import org.commonmark.node.BlockQuote
 import org.commonmark.node.BulletList
 import org.commonmark.node.Code
+import org.commonmark.node.CustomBlock
 import org.commonmark.node.Document
 import org.commonmark.node.Emphasis
 import org.commonmark.node.FencedCodeBlock
@@ -171,6 +177,8 @@ class AcoesLeitura(
     val detalheDoLink: (LinkInterno) -> String? = { null },
     /** Linha da marca de [CartaoQueFecha]; nulo quando a nota não pode ser alterada daqui, e o cartão muda só na tela. */
     val alternarCartao: ((Int) -> Unit)? = null,
+    /** Copia o texto de um botão da nota; nulo onde tocar nele não faz nada. */
+    val copiar: ((String) -> Unit)? = null,
 )
 
 /** Título de uma nota aberta para leitura. */
@@ -204,6 +212,10 @@ class DocumentoMarkdown private constructor(internal val blocos: List<Node>, int
         /** Um comentário de HTML termina o parágrafo ou a lista em que estiver, sem precisar de linhas vazias em volta. */
         internal const val QUEBRA = "<!--\uE002-->"
 
+        /** Em volta do número da linha de um botão. */
+        private const val ABRE_BOTAO = "<!--\uE003"
+        private const val FECHA_BOTAO = "-->"
+
         private val parser: Parser = Parser.builder()
             .extensions(listOf(
                 TablesExtension.create(), StrikethroughExtension.create(), TaskListItemsExtension.create(),
@@ -217,7 +229,10 @@ class DocumentoMarkdown private constructor(internal val blocos: List<Node>, int
             val links = LeitorLinks.encontrar(corpo)
             val marcado = StringBuilder(corpo)
             links.indices.reversed().forEach { marcado.replace(links[it].posicao.first, links[it].posicao.last + 1, "$ABRE$it$FECHA") }
-            val documento = parser.parse(CartaoQueFecha.tirar(QuebraDeCartao.trocar(marcado.toString(), QUEBRA)))
+            val botoes = BotaoDaNota.encontrar(corpo)
+            val linhas = marcado.toString().split('\n').mapIndexed { i, linha -> if (i in botoes) linha.takeWhile { it == ' ' } + "$ABRE_BOTAO$i$FECHA_BOTAO" else linha }
+            val documento = parser.parse(CartaoQueFecha.tirar(QuebraDeCartao.trocar(linhas.joinToString("\n"), QUEBRA)))
+            if (botoes.isNotEmpty()) juntarBotoes(documento, botoes)
             val nome = (documento.firstChild as? Heading)?.takeIf { nomeDaNota != null && repeteONome(it, nomeDaNota) }
             val linhasDoNome = nome?.sourceSpans?.last()?.let { it.lineIndex + 1 } ?: 0
             nome?.unlink()
@@ -236,6 +251,22 @@ class DocumentoMarkdown private constructor(internal val blocos: List<Node>, int
             return DocumentoMarkdown(blocos, links, cartoes.filter { it.fim > it.inicio }, linhasDoNome)
         }
 
+        /** Botões em linhas seguidas viram um bloco só. */
+        private fun juntarBotoes(pai: Node, botoes: Map<Int, BotaoDaNota>) {
+            var grupo: GrupoDeBotoes? = null
+            var ultima = -1
+            pai.filhos().forEach { no ->
+                val linha = (no as? HtmlBlock)?.literal?.trim()?.takeIf { it.startsWith(ABRE_BOTAO) }?.removePrefix(ABRE_BOTAO)?.removeSuffix(FECHA_BOTAO)?.toIntOrNull()
+                val botao = botoes[linha]
+                if (linha == null || botao == null) return@forEach juntarBotoes(no, botoes)
+                val junto = grupo?.takeIf { linha == ultima + 1 } ?: GrupoDeBotoes().also { it.sourceSpans = no.sourceSpans; no.insertBefore(it) }
+                junto.botoes += botao
+                no.unlink()
+                grupo = junto
+                ultima = linha
+            }
+        }
+
         /** Só com texto simples: um link ou uma imagem no título não pode sumir da leitura. */
         private fun repeteONome(no: Heading, nome: String): Boolean {
             val partes = no.filhos()
@@ -244,6 +275,9 @@ class DocumentoMarkdown private constructor(internal val blocos: List<Node>, int
         }
     }
 }
+
+/** Botões que ficam lado a lado e passam para a linha de baixo quando não cabem. */
+internal class GrupoDeBotoes : CustomBlock() { val botoes = mutableListOf<BotaoDaNota>() }
 
 /** O lugar da leitura, para ela continuar dele em outra versão da mesma nota, como o modo cozinha. Conta a partir do texto. */
 class PosicaoDaLeitura { internal var bloco = -1; internal var desvio = 0 }
@@ -468,6 +502,7 @@ internal fun Bloco(no: Node, aoMedir: (TextLayoutResult) -> Unit = {}) {
         }
         is FencedCodeBlock -> Codigo(no.literal.trimEnd('\n'), no.info?.substringBefore(' ').orEmpty())
         is IndentedCodeBlock -> Codigo(no.literal.trimEnd('\n'), "")
+        is GrupoDeBotoes -> Botoes(no)
         is HtmlBlock -> Codigo(no.literal.trimEnd('\n'), "html")
         is ThematicBreak -> HorizontalDivider(Modifier.padding(vertical = 8.dp))
         is TableBlock -> TabelaLida(no)
@@ -504,6 +539,39 @@ private fun CartaoDeLink(link: LinkInterno) {
             if (detalhe != null) {
                 Separador(Modifier.padding(vertical = 8.dp))
                 Text(detalhe, style = MaterialTheme.typography.bodyMedium)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Botoes(grupo: GrupoDeBotoes) = DisableSelection {
+    val acoes = LocalContexto.current.acoes
+    val internet = LocalUriHandler.current
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        grupo.botoes.forEach { botao ->
+            val link = botao.link
+            val quebrado = link != null && !acoes.existe(link)
+            val cores = MaterialTheme.colorScheme
+            BotaoTonal(
+                {
+                    when (botao.tipo) {
+                        BotaoDaNota.Tipo.COPIAR -> acoes.copiar?.invoke(botao.conteudo)
+                        // Sem um aplicativo que abra o endereço, nada acontece, como nos links do texto.
+                        BotaoDaNota.Tipo.LINK -> try { internet.openUri(botao.endereco) } catch (_: IllegalArgumentException) { }
+                        BotaoDaNota.Tipo.NOTA -> link?.let(acoes.abrirLink)
+                    }
+                },
+                cores = if (quebrado) ButtonDefaults.filledTonalButtonColors(cores.errorContainer, cores.onErrorContainer) else ButtonDefaults.filledTonalButtonColors(),
+            ) {
+                val (icone, acao) = when (botao.tipo) {
+                    BotaoDaNota.Tipo.COPIAR -> R.drawable.ed_content_copy to "Copiar"
+                    BotaoDaNota.Tipo.LINK -> R.drawable.ed_link to "Abrir na internet"
+                    BotaoDaNota.Tipo.NOTA -> R.drawable.ed_description to "Abrir a nota"
+                }
+                Icon(painterResource(icone), acao, Modifier.size(ButtonDefaults.IconSize))
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(if (quebrado) "⚠ ${botao.rotulo}" else botao.rotulo, maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
         }
     }

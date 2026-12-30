@@ -675,6 +675,12 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
         avisar("Código ${CorEscrita.tipo(codigo)} copiado")
     }
 
+    /** Copia o texto de um botão da nota. */
+    fun copiarTexto(texto: String) {
+        getApplication<Application>().getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("texto", texto))
+        avisar("Texto copiado")
+    }
+
     fun deixarLinkQuebrado() = _estado.update { it.copy(linkQuebrado = null, destinoNaLixeira = null) }
 
     /** Traz da lixeira o destino do link quebrado. O ID volta com ele, então os links voltam a valer. */

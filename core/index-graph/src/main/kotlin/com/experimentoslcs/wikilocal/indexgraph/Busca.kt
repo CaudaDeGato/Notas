@@ -149,7 +149,7 @@ class Buscador(private val catalogo: Catalogo, private val emConflito: Set<Camin
         private val MARCAS = Regex("(?m)^ {0,3}(?:#{1,6} |[-*+] \\[[ xX]] )")
 
         /** Tira do trecho o que só faz sentido no editor: IDs de links, `#` de títulos e caixas de checklist. */
-        fun semMarcas(texto: String): String = QuebraDeCartao.tirar(texto).replace(LINK, "$1").replace(MARCAS, "")
+        fun semMarcas(texto: String): String = QuebraDeCartao.tirar(BotaoDaNota.trocar(texto, BotaoDaNota::porExtenso)).replace(LINK, "$1").replace(MARCAS, "")
         fun compor(texto: String): String = Normalizer.normalize(texto, Normalizer.Form.NFC)
     }
 }

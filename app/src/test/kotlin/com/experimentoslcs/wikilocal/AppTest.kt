@@ -216,11 +216,13 @@ class AppTest {
             tocar("Colinha de Markdown")
             esperar("Negrito e itálico")
             esperar("Do caderno da família.")
-            esperar("Descrição da foto")
-            esperar("Cartão que abre e fecha")
+            esperar("Botões lado a lado")
             fun nadaFalta() = tela.onAllNodes(hasText("não encontrada", substring = true)).fetchSemanticsNodes().let { assertEquals(0, it.size) }
             nadaFalta()
             foto("7-colinha")
+            tela.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).let { it[it.fetchSemanticsNodes().size - 1] }.performScrollToNode(hasText("Foto com legenda"))
+            esperar("Descrição da foto")
+            esperar("Cartão que abre e fecha")
             // Os últimos já não cabem na maior tela que o teste consegue montar.
             tela.onAllNodes(androidx.compose.ui.test.hasScrollToNodeAction()).let { it[it.fetchSemanticsNodes().size - 1] }.performScrollToNode(hasText("Título com iguais", substring = true))
             nadaFalta()
@@ -434,6 +436,33 @@ class AppTest {
                 it.onActivity { a -> assertEquals(aviso, modelo(a).estado.value.mensagem) }
             }
             foto("91-codigo-copiado")
+        }
+    }
+
+    @Test fun `botoes da nota copiam, abrem site e abrem outra nota`() {
+        File(wiki, "notas").mkdir()
+        File(wiki, "notas/bolo.md").writeText("---\nid: itm_bolo1\ntitulo: Bolo de fubá\n---\nMisture tudo.")
+        File(wiki, "notas/casa.md").writeText(
+            "---\nid: itm_casa1\ntitulo: Casa\n---\n## Visitas\n&bcopiar; casa2026 | Senha do Wi-Fi\n&bcopiar; 1234 | Portão\n\n&blink; exemplo.com | Abrir o site\n\n" +
+                "Para o lanche:\n&bnota; [[itm_bolo1|Bolo de fubá]] | Ver a receita\n\n&bnota; [[itm_sumiu|Sumiu]]\n\n&bcopiar;",
+        )
+        abrirApp().use {
+            esperar("Casa")
+            tela.onNodeWithText("Casa").performClick()
+            esperar("Para o lanche:")
+            esperar("Editar", descricao = true)
+            foto("130-botoes")
+            fun lugar(nome: String) = tela.onNodeWithText(nome).fetchSemanticsNode().positionInRoot
+            assertEquals(lugar("Senha do Wi-Fi").y, lugar("Portão").y)
+            assertTrue(lugar("Abrir o site").y > lugar("Portão").y)
+            tela.onNodeWithText("⚠ Sumiu").assertExists()
+            tela.onNodeWithText("Senha do Wi-Fi").performClick()
+            assertEquals("casa2026", contexto.getSystemService(android.content.ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString())
+            it.onActivity { a -> assertEquals("Texto copiado", modelo(a).estado.value.mensagem) }
+            tela.onNodeWithText("Abrir o site").performClick()
+            it.onActivity { a -> assertEquals("https://exemplo.com", org.robolectric.Shadows.shadowOf(a).nextStartedActivity.dataString) }
+            tela.onNodeWithText("Ver a receita").performClick()
+            esperar("Misture tudo.")
         }
     }
 

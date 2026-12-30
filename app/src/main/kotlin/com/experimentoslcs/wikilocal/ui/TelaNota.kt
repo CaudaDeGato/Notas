@@ -271,7 +271,7 @@ fun TelaNota(nota: NotaAberta, estado: EstadoWiki, modelo: WikiViewModel, captur
                                 existe = existe,
                                 abrirLink = {}, // sair da nota aqui perderia o que está sendo escrito
                                 alternarTarefa = { linha -> escrito.aplicar { e -> Comandos.alternarTarefa(e.texto, linha)?.let { e.copy(texto = it) } ?: e } },
-                                imagem = modelo::imagem, imagemPronta = modelo::imagemPronta, copiarCor = modelo::copiarCor,
+                                imagem = modelo::imagem, imagemPronta = modelo::imagemPronta, copiarCor = modelo::copiarCor, copiar = modelo::copiarTexto,
                                 detalheDoLink = { detalheDoLink(it, estado) },
                                 alternarCartao = { linha -> escrito.aplicar { e -> Comandos.alternarCartao(e.texto, linha)?.let { e.copy(texto = it) } ?: e } },
                             )
@@ -298,6 +298,7 @@ fun TelaNota(nota: NotaAberta, estado: EstadoWiki, modelo: WikiViewModel, captur
                                 existe, modelo::abrirLink, if (nota.editavel) modelo::alternarTarefa else null, modelo::imagem, abrirArquivo,
                                 modelo::imagemPronta, modelo::copiarCor, origemDoLink, { modelo.caminhoRelativo(it)?.let(::chaveDoArquivo) },
                                 detalheDoLink = { detalheDoLink(it, estado) }, alternarCartao = if (nota.editavel) modelo::alternarCartao else null,
+                                copiar = modelo::copiarTexto,
                             )
                         }
                         val densidade = LocalDensity.current

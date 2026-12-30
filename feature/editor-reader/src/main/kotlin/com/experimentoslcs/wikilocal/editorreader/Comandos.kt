@@ -1,5 +1,6 @@
 package com.experimentoslcs.wikilocal.editorreader
 
+import com.experimentoslcs.wikilocal.indexgraph.BotaoDaNota
 import com.experimentoslcs.wikilocal.indexgraph.CartaoQueFecha
 import com.experimentoslcs.wikilocal.indexgraph.LeitorLinks
 import com.experimentoslcs.wikilocal.indexgraph.QuebraDeCartao
@@ -197,6 +198,30 @@ object Comandos {
         val texto = rotulo.ifBlank { endereco }.replace(Regex("([\\[\\]])"), "\\\\$1").replace('\n', ' ')
         val destino = if (endereco.any { it.isWhitespace() || it == '(' || it == ')' }) "<$endereco>" else endereco
         return inserir(e, "[$texto]($destino)")
+    }
+
+    /**
+     * Põe o botão em uma linha só dele. Logo abaixo de outro, os dois ficam lado a lado na leitura. O que estava selecionado só
+     * sai do texto quando era a linha inteira: no meio de uma frase, ela perderia um pedaço.
+     */
+    fun botao(e: Edicao, botao: BotaoDaNota): Edicao {
+        fun ehBotao(linha: String) = BotaoDaNota.ler(linha) != null
+        val onde = tabelaEm(e)?.fim ?: e.fim
+        val inicio = e.texto.lastIndexOf('\n', onde - 1) + 1
+        val fim = e.texto.indexOf('\n', onde).let { if (it < 0) e.texto.length else it }
+        val linha = e.texto.substring(inicio, fim)
+        val noLugar = linha.isBlank() || e.inicio in inicio..<e.fim && e.selecionado.trim() == linha.trim()
+        val antes = e.texto.substring(0, inicio)
+        val anterior = antes.removeSuffix("\n").substringAfterLast('\n')
+        val prefixo = when {
+            noLugar -> if (anterior.isBlank() || ehBotao(anterior)) "" else "\n"
+            else -> if (ehBotao(linha)) "\n" else "\n\n"
+        }
+        val seguinte = e.texto.substring(fim).removePrefix("\n").substringBefore('\n')
+        val sufixo = if (fim == e.texto.length || seguinte.isNotBlank() && !ehBotao(seguinte)) "\n" else ""
+        val marca = prefixo + botao.paraTexto()
+        val de = if (noLugar) inicio else fim
+        return e.trocar(de, fim, marca + sufixo, de + marca.length + 1)
     }
 
     fun notaDeRodape(e: Edicao): Edicao {

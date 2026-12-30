@@ -123,6 +123,9 @@ instala por cima do publicado.
 * **Cartão que fecha** (`CartaoQueFecha`, no mesmo arquivo, e `CartaoLido.kt`), ideia de 26/12/2026: `&fca;` (aberto) ou `&fcf;` (fechado) sozinho
   em uma linha, em qualquer lugar do cartão, põe nele uma seta. Tocar nela troca uma marca pela outra no arquivo, sem criar versão anterior. Fechado, só
   aparece a primeira linha, cortada com reticências; um título aparece inteiro. Sem marca, ou com uma linha só, não há seta. Ir a um título pelo Sumário abre o cartão só na tela. Onde o `&nc;` some, estas somem também.
+* **Botões na nota** (`BotaoDaNota.kt`), ideia de 30/12/2026: `&bcopiar; texto | nome`, `&blink; endereço | nome` e `&bnota; [[id|título]] | nome`,
+  cada um sozinho em uma linha. Só assim, porque um botão no meio de uma frase abriria um buraco entre as linhas. Em linhas seguidas, ficam lado a lado.
+  Sem o que copiar ou abrir, a marca aparece como foi escrita. No PDF e no texto compartilhado sai o nome com o que o botão guarda; nas listas, só o nome.
 * **Organizar cartões** (`OrdemDosCartoes.kt`): item do menu, só em nota com `&nc;`. "Concluir" grava a ordem no texto e oferece "Desfazer"; sair de outro jeito não muda nada.
 * **Nomes na tela**: o alto da aba das notas mostra o nome escolhido para o app; a aba embaixo é sempre "Notas". A pasta e o pacote não mudam de nome.
 * **Barra das abas** (`BarraDeBaixo`, em `Pecas.kt`): cartão solto, como as barras da nota. A lista acaba acima dela. A barra da seleção é igual.
