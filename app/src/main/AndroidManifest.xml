@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!-- O OCR roda no aparelho com o modelo incluído. Sem esta permissão, nada da wiki tem como sair pela rede. -->
+    <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Mantém o lembrete semanal depois de reiniciar o aparelho. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <!-- Pede ao Relógio do aparelho para ligar um temporizador no modo cozinha. -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+
+    <!-- Sem backup do sistema: ele guardaria permissões de pasta que não valem em outro aparelho. -->
+    <application
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/nome_app"
+        android:supportsRtl="true"
+        android:theme="@style/Tema.WikiLocal">
+        <!-- `uiMode`: trocar de tema não recria a tela, o que a faria piscar e reler a wiki. O Compose troca as cores. -->
+        <activity
+            android:name=".PrincipalActivity"
+            android:configChanges="uiMode"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize" />
+        <!-- Os ícones da tela inicial, um `activity-alias` para cada cor e nome, são escritos por app/build.gradle.kts. -->
+        <activity
+            android:name=".CompartilharActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/Tema.WikiLocal.Compartilhar"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.arquivos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/arquivos" />
+        </provider>
+        <service
+            android:name=".TarefaDoLembrete"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <receiver android:name=".RespostaAoLembrete" android:exported="false" />
+        <!-- Envio de estatísticas de uso do ML Kit para o Google. -->
+        <service
+            android:name="com.google.android.datatransport.runtime.backends.TransportBackendDiscovery"
+            tools:node="remove" />
+    </application>
+</manifest>

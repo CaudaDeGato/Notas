@@ -1,0 +1,4 @@
+<resources>
+    <!-- Fundo da janela enquanto o app abre. No escuro, é o mesmo cinza neutro de Tema.kt. -->
+    <color name="fundo_da_janela">#FAFAFA</color>
+</resources>

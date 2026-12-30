@@ -1,0 +1,13 @@
+<!-- Desenho próprio: as linhas ocupam a mesma altura do lápis, por decisão de projeto em 26/12/2026. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:autoMirrored="true"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:strokeColor="@android:color/white"
+      android:strokeLineCap="round"
+      android:strokeWidth="2"
+      android:pathData="M4,4h12M4,12h12M4,20h12M20,4h0.01M20,12h0.01M20,20h0.01"/>
+</vector>

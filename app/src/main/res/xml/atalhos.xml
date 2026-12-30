@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ao segurar o ícone do app. O launcher mostra os três nesta ordem. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="nota"
+        android:enabled="true"
+        android:icon="@mipmap/ic_atalho_nota"
+        android:shortcutShortLabel="@string/atalho_nota">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.experimentoslcs.wikilocal.PrincipalActivity"
+            android:targetPackage="com.experimentoslcs.wikilocal">
+            <extra
+                android:name="com.experimentoslcs.wikilocal.ATALHO"
+                android:value="nota" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="foto"
+        android:enabled="true"
+        android:icon="@mipmap/ic_atalho_foto"
+        android:shortcutShortLabel="@string/atalho_foto">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.experimentoslcs.wikilocal.PrincipalActivity"
+            android:targetPackage="com.experimentoslcs.wikilocal">
+            <extra
+                android:name="com.experimentoslcs.wikilocal.ATALHO"
+                android:value="foto" />
+        </intent>
+    </shortcut>
+    <shortcut
+        android:shortcutId="busca"
+        android:enabled="true"
+        android:icon="@mipmap/ic_atalho_busca"
+        android:shortcutShortLabel="@string/atalho_busca">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:targetClass="com.experimentoslcs.wikilocal.PrincipalActivity"
+            android:targetPackage="com.experimentoslcs.wikilocal">
+            <extra
+                android:name="com.experimentoslcs.wikilocal.ATALHO"
+                android:value="busca" />
+        </intent>
+    </shortcut>
+</shortcuts>

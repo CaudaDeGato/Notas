@@ -1,0 +1,13 @@
+<!-- Desenho próprio: pálpebra com cílios, par do olho aberto. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+  <path
+      android:strokeColor="@android:color/white"
+      android:strokeWidth="2"
+      android:strokeLineCap="round"
+      android:strokeLineJoin="round"
+      android:pathData="M2.2,9.2C4.2,12.9 7.8,15 12,15s7.8,-2.1 9.8,-5.8M4.4,12.2l-2.2,1.6M8.3,14.4l-1.2,2.7M12,15v3M15.7,14.4l1.2,2.7M19.6,12.2l2.2,1.6"/>
+</vector>
