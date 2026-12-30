@@ -268,6 +268,7 @@ class AppTest {
         abrirApp().use {
             esperar("Planos")
             tela.onNodeWithText(TITULO_LONGO).performClick()
+            esperar("Editar", descricao = true)
             esperar("Quatro dias")
             tela.waitForIdle()
             fun altura() = tela.onNodeWithText(TITULO_LONGO).fetchSemanticsNode().size.height
@@ -327,6 +328,7 @@ class AppTest {
         abrirApp().use {
             esperar("Planos")
             tela.onNodeWithText(TITULO_LONGO).performClick()
+            esperar("Editar", descricao = true)
             esperar("Quatro dias")
             tocar("Editar")
             esperar("Salvar")
@@ -901,6 +903,7 @@ class AppTest {
         abrirApp().use {
             esperar("Planos")
             tela.onNodeWithText(TITULO_LONGO).performClick()
+            esperar("Editar", descricao = true)
             esperar("Quatro dias")
             tela.waitForIdle()
             foto("202-barra-leitura")
@@ -2014,6 +2017,7 @@ class AppTest {
             tocar("Voltar")
             tela.waitForIdle()
             tocarNoTexto("Viagem")
+            esperar("Editar", descricao = true)
             esperar("Dia 2")
             tocar("Editar")
             esperar("Salvar")
@@ -2229,6 +2233,7 @@ class AppTest {
         File(wiki, "_sistema/cores.json").writeText("""["itm_viagem1 azul escuro"]""")
         abrirApp().use { cenario ->
             tocarNoTexto("Viagem")
+            esperar("Editar", descricao = true)
             esperar("Dia 2")
             tela.waitForIdle()
             foto("190-cartoes-com-seta")
