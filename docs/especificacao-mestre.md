@@ -7,7 +7,8 @@
 ## 1. Visão Geral e Princípios Fundamentais
 
 * **Nome do app:** Wiki Local
-* **Application ID / Namespace:** `com.experimentoslcs.wikilocal`
+* **Application ID:** `com.notas.offline` (até a 0.22.2, `com.experimentoslcs.wikilocal`)
+* **Namespace:** `com.experimentoslcs.wikilocal`
 * **Plataforma e stack:** Android nativo (**Kotlin + Jetpack Compose**), projetado para o **Galaxy S25 FE** (com suporte natural a tela dividida e modo DeX).
 * **Sistema de Design:** **Material Design 3 Expressive** (movimento fluido, formas orgânicas/dinâmicas, barra inferior flutuante, grupos de botões expressivos, tipografia com hierarquia forte e cores semânticas para estados de integridade).
 * **Arquitetura *local-first*:** Acesso direto à pasta escolhida pelo usuário via **Storage Access Framework (SAF)**, sem servidor próprio e sem aprisionamento de dados.

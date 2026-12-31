@@ -52,7 +52,6 @@ jobs:
           trap 'rm -f "$RUNNER_TEMP/chave.der"' EXIT
           base64 -d <<< "$KEYSTORE_B64" > "$RUNNER_TEMP/chave.der"
           "$ANDROID_HOME/build-tools/37.0.0/apksigner" sign --key "$RUNNER_TEMP/chave.der" --key-pass env:KEYSTORE_SENHA --cert app/assinatura.pem \
-            --lineage app/assinatura.lineage --rotation-min-sdk-version 28 --v1-signing-enabled false --v2-signing-enabled false \
             app/build/outputs/apk/release/app-release.apk
       - name: Publicar em Releases
         if: steps.versao.outputs.nova == 'true'

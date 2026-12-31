@@ -30,10 +30,10 @@ Quando a main recebe um `versionName` novo, o GitHub roda os testes, gera o APK 
 
 A chave que assina o APK não fica no repositório. O workflow a lê de dois segredos do GitHub Actions: `KEYSTORE_B64`, só a chave
 privada (PKCS#8 cifrado com senha) em Base64, e `KEYSTORE_SENHA`, a senha dela. O certificado público dessa chave é `app/assinatura.pem`.
-O arquivo `app/assinatura.lineage` só tem certificados públicos: ele prova ao Android que a chave atual substitui a
-usada até a 0.20.0, para o app atualizar sem ser desinstalado. Nele, a chave antiga precisa manter
-as capacidades `installed data` e `permission`: sem a segunda, o Android recusa a atualização, porque o app declara uma permissão própria. Um APK compilado em outra máquina sai com a chave de depuração dela e não
-instala por cima do publicado.
+Um APK compilado em outra máquina sai com a chave de depuração dela e não instala por cima do publicado.
+
+Desde a 1.0.0 o identificador do app é `com.notas.offline`. Até a 0.22.2 era `com.experimentoslcs.wikilocal`, que continua a ser o pacote do código
+(`namespace`). Para o Android são dois apps: a 1.0.0 não atualiza o antigo, e por isso não leva a prova da troca de chave feita na 0.20.x.
 
 ## Decisões além da especificação
 
@@ -128,7 +128,7 @@ instala por cima do publicado.
   cada um sozinho em uma linha. Só assim, porque um botão no meio de uma frase abriria um buraco entre as linhas. Em linhas seguidas, ficam lado a lado.
   Sem o que copiar ou abrir, a marca aparece como foi escrita. No PDF e no texto compartilhado sai o nome com o que o botão guarda; nas listas, só o nome.
 * **Organizar cartões** (`OrdemDosCartoes.kt`): item do menu, só em nota com `&nc;`. "Concluir" grava a ordem no texto e oferece "Desfazer"; sair de outro jeito não muda nada.
-* **Nomes na tela**: o alto da aba das notas mostra o nome escolhido para o app; a aba embaixo é sempre "Notas". A pasta e o pacote não mudam de nome.
+* **Nomes na tela**: o alto da aba das notas mostra o nome escolhido para o app; a aba embaixo é sempre "Notas". A pasta e o identificador não mudam com essa escolha.
 * **Barra das abas** (`BarraDeBaixo`, em `Pecas.kt`): cartão solto, como as barras da nota. A lista acaba acima dela. A barra da seleção é igual.
 * **Filtro padrão**: a aba Notas começa em "Fora da entrada" (`FORA_DA_ENTRADA`), e a busca segue o filtro. "Tudo" inclui a Entrada.
 * **Traço dos ícones**: 2 dp no tamanho de 24 dp, e 1,5 dp nos de 18 dp. A exceção é o Negrito, com 3,6 dp. Do Material Symbols, use a versão de 24 px.

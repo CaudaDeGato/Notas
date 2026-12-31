@@ -8,11 +8,12 @@ android {
     compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = libs.versions.compileSdkMinor.get().toInt() } }
 
     defaultConfig {
-        applicationId = "com.experimentoslcs.wikilocal"
+        // Diferente do namespace, que é só o pacote do código. Também escrito em res/xml/atalhos.xml. Não mude: para o Android seria outro app.
+        applicationId = "com.notas.offline"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 32
-        versionName = "0.22.2"
+        versionCode = 33
+        versionName = "1.0.0"
     }
     // O APK entregue: só arm64, que é o do Galaxy S25 FE, sem o código das bibliotecas que o app não usa.
     // Aqui ele sai com a chave de depuração da máquina. O workflow o assina de novo com a chave do app, que fica nos segredos do GitHub.

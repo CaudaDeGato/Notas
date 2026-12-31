@@ -9,7 +9,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:targetClass="com.experimentoslcs.wikilocal.PrincipalActivity"
-            android:targetPackage="com.experimentoslcs.wikilocal">
+            android:targetPackage="com.notas.offline">
             <extra
                 android:name="com.experimentoslcs.wikilocal.ATALHO"
                 android:value="nota" />
@@ -23,7 +23,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:targetClass="com.experimentoslcs.wikilocal.PrincipalActivity"
-            android:targetPackage="com.experimentoslcs.wikilocal">
+            android:targetPackage="com.notas.offline">
             <extra
                 android:name="com.experimentoslcs.wikilocal.ATALHO"
                 android:value="foto" />
@@ -37,7 +37,7 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:targetClass="com.experimentoslcs.wikilocal.PrincipalActivity"
-            android:targetPackage="com.experimentoslcs.wikilocal">
+            android:targetPackage="com.notas.offline">
             <extra
                 android:name="com.experimentoslcs.wikilocal.ATALHO"
                 android:value="busca" />

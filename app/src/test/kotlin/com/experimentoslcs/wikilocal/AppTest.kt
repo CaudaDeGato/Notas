@@ -1696,9 +1696,16 @@ class AppTest {
             esperar("não me perca")
             esperar("antes de usar o atalho")
         }
-        assertEquals(3, contexto.resources.getXml(R.xml.atalhos).let { xml ->
-            generateSequence { xml.next().takeIf { t -> t != org.xmlpull.v1.XmlPullParser.END_DOCUMENT } }.count { t -> t == org.xmlpull.v1.XmlPullParser.START_TAG && xml.name == "shortcut" }
-        })
+        // O pacote é escrito por extenso no XML: se não for o do app, o atalho não abre nada, ou abre outro app.
+        val android = "http://schemas.android.com/apk/res/android"
+        val destinos = contexto.resources.getXml(R.xml.atalhos).let { xml ->
+            buildList {
+                while (xml.next() != org.xmlpull.v1.XmlPullParser.END_DOCUMENT) if (xml.eventType == org.xmlpull.v1.XmlPullParser.START_TAG && xml.name == "intent") {
+                    add(xml.getAttributeValue(android, "targetPackage") to xml.getAttributeValue(android, "targetClass"))
+                }
+            }
+        }
+        assertEquals(List(3) { contexto.packageName to PrincipalActivity::class.java.name }, destinos)
     }
 
     @Test fun `backup alterado aparece nas pendencias e no registro`() {
