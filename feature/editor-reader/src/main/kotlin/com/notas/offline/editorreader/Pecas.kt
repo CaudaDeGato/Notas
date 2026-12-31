@@ -167,7 +167,7 @@ internal fun larguraDoDesenho(contexto: Context, @DrawableRes icone: Int): Close
     if (colunas.isEmpty()) 0f..1f else colunas.first() / lado.toFloat()..(colunas.last() + 1) / lado.toFloat()
 }
 
-/** Campo de texto do Material 3 Expressive: cheio, de cantos redondos e sem linha embaixo. */
+/** Campo de texto do Material 3 Expressive: cheio, de pontas redondas e sem linha embaixo. */
 @Composable
 fun CampoDeTexto(
     texto: String, mudar: (String) -> Unit, rotulo: String, modifier: Modifier = Modifier, enabled: Boolean = true, erro: Boolean = false,
@@ -175,7 +175,7 @@ fun CampoDeTexto(
     opcoes: KeyboardOptions = KeyboardOptions.Default, acoes: KeyboardActions = KeyboardActions.Default,
 ) = TextField(
     texto, mudar, modifier, enabled, singleLine = true, isError = erro, label = { Text(rotulo) }, supportingText = apoio,
-    visualTransformation = transformar, keyboardOptions = opcoes, keyboardActions = acoes, shape = TextFieldDefaults.roundedShape,
+    visualTransformation = transformar, keyboardOptions = opcoes, keyboardActions = acoes, shape = CircleShape,
     // Um tom acima do original, para aparecer também dentro de um cartão ou de uma janela.
     colors = MaterialTheme.colorScheme.surfaceContainerHighest.let { fundo ->
         TextFieldDefaults.tonalColors().copy(
@@ -222,7 +222,7 @@ fun CampoDeProcura(
     placeholder = { Text(dica, maxLines = 1, overflow = TextOverflow.Ellipsis) },
     leadingIcon = { Icon(painterResource(icone), null) }, trailingIcon = fim,
     keyboardOptions = opcoes, keyboardActions = acoes,
-    colors = MaterialTheme.colorScheme.surfaceContainerHigh.let { fundo ->
+    colors = MaterialTheme.colorScheme.surfaceContainerHighest.let { fundo ->
         TextFieldDefaults.colors(
             focusedContainerColor = fundo, unfocusedContainerColor = fundo,
             focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
