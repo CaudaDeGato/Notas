@@ -14,8 +14,10 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -37,16 +39,17 @@ fun Filtro(nome: String, marcado: Boolean, modifier: Modifier = Modifier, aoToca
 
 /**
  * Escolha de uma entre poucas opções fixas: botões conectados, no lugar dos antigos botões segmentados. Com [preencher], eles
- * dividem a largura por igual, e a letra diminui se o nome não couber.
+ * dividem a largura por igual, e a letra diminui se o nome não couber. [naJanela] dá às outras opções uma cor que aparece nela.
  */
 @Composable
-fun <T> Escolha(opcoes: List<Pair<T, String>>, escolhida: T, modifier: Modifier = Modifier, preencher: Boolean = false, aoEscolher: (T) -> Unit) =
+fun <T> Escolha(opcoes: List<Pair<T, String>>, escolhida: T, modifier: Modifier = Modifier, preencher: Boolean = false, naJanela: Boolean = false, aoEscolher: (T) -> Unit) =
     Row(modifier.selectableGroup(), Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
         opcoes.forEachIndexed { i, (valor, nome) ->
             ToggleButton(
                 valor == escolhida, { aoEscolher(valor) }, (if (preencher) Modifier.weight(1f) else Modifier).semantics { role = Role.RadioButton },
                 contentPadding = if (preencher) PaddingValues(horizontal = 8.dp) else ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight),
                 shapes = formaNaLinha(i, opcoes.size),
+                colors = if (naJanela) ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.caixaDeTexto) else ToggleButtonDefaults.colors(),
             ) {
                 if (preencher) Text(nome, maxLines = 1, autoSize = TextAutoSize.StepBased(10.sp, 14.sp)) else Text(nome)
             }

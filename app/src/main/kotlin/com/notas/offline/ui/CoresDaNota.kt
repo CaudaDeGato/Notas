@@ -82,7 +82,9 @@ private fun montar(cor: CorDaNota): ColorScheme {
             fundo = if (cor.invertida) forte else fraco, cartao = if (cor.invertida) fraco else forte,
             sobreFundo = letra, sobreCartao = letra,
             realce = if (cor.invertida) oklch(if (amoled) .29 else .34, .06, h) else oklch(l + .09, c * .85, h),
-            escolhido = if (cor.invertida) oklch(if (amoled) .35 else .40, .07, h) else oklch(l + .11, c * .85, h),
+            // Na normal, mais escura que o cartão e que a janela, para a letra clara continuar fácil de ler.
+            caixa = if (cor.invertida) oklch(l + .08, c * .85, h) else oklch(l - .09, c * .8, h),
+            escolhido = if (cor.invertida) oklch(l + .1, c * .85, h) else oklch(l + .11, c * .85, h),
             botao = if (vermelho) Color(0xFFFFB2BE) else oklch(.86, .09, h), sobreBotao = if (vermelho) Color(0xFF4A0A1A) else oklch(.27, .07, h),
             contorno = oklch(.7, .08, h), marca = oklch(.85, .1, h - 35),
         ).esquema()
@@ -97,11 +99,12 @@ private fun montar(cor: CorDaNota): ColorScheme {
     val sobreForte = if (pedeBranco) Color.White else escura
     return if (cor.invertida) TonsDaNota(
         escuro = false, fundo = forte, cartao = fraco, sobreFundo = sobreForte, sobreCartao = escura,
-        realce = oklch(.875, .065, h), escolhido = oklch(.83, .08, h),
+        realce = oklch(.875, .065, h), caixa = oklch(.81, .08, h), escolhido = oklch(.83, .08, h),
         botao = forte, sobreBotao = sobreForte, contorno = oklch(.45, .17, h), marca = oklch(.45, .13, h - 35),
     ).esquema() else TonsDaNota(
         escuro = pedeBranco, fundo = fraco, cartao = forte, sobreFundo = escura, sobreCartao = sobreForte,
-        realce = oklch(if (pedeBranco) l - .08 else l - .07, c, h), escolhido = if (pedeBranco) oklch(l - .14, c, h) else oklch(l + .06, c * .7, h),
+        realce = oklch(if (pedeBranco) l - .08 else l - .07, c, h), caixa = if (pedeBranco) oklch(l - .15, c, h) else oklch(l + .07, c * .8, h),
+        escolhido = if (pedeBranco) oklch(l - .14, c, h) else oklch(l + .06, c * .7, h),
         botao = if (pedeBranco) oklch(.92, .045, h) else escura, sobreBotao = if (pedeBranco) escura else fraco,
         contorno = if (pedeBranco) oklch(.85, .08, h) else escura, marca = if (pedeBranco) oklch(.92, .06, h - 35) else oklch(.35, .12, h - 35),
     ).esquema()
@@ -110,11 +113,11 @@ private fun montar(cor: CorDaNota): ColorScheme {
 /** [escuro] diz se a letra sobre o cartão é clara. */
 private class TonsDaNota(
     val escuro: Boolean, val fundo: Color, val cartao: Color, val sobreFundo: Color, val sobreCartao: Color,
-    val realce: Color, val escolhido: Color, val botao: Color, val sobreBotao: Color, val contorno: Color, val marca: Color,
+    val realce: Color, val caixa: Color, val escolhido: Color, val botao: Color, val sobreBotao: Color, val contorno: Color, val marca: Color,
 ) {
     /** Aproxima a cor da letra do cartão só até dar para ler. */
     private fun legivel(cor: Color) = (0..20).map { lerp(cor, sobreCartao, it / 20f) }
-        .firstOrNull { contraste(it, cartao) >= 4.5 && contraste(it, realce) >= 4.5 } ?: sobreCartao
+        .firstOrNull { contraste(it, cartao) >= 4.5 && contraste(it, realce) >= 4.5 && contraste(it, caixa) >= 4.5 && (sobreFundo != sobreCartao || contraste(it, fundo) >= 4.5) } ?: sobreCartao
 
     fun esquema(): ColorScheme {
         val base = if (escuro) darkColorScheme() else lightColorScheme()
@@ -125,7 +128,7 @@ private class TonsDaNota(
             tertiary = legivel(marca), onTertiary = cartao, tertiaryContainer = realce, onTertiaryContainer = sobreCartao,
             background = fundo, onBackground = sobreFundo, surface = fundo, onSurface = sobreCartao, surfaceTint = botao,
             surfaceVariant = realce, onSurfaceVariant = suave, outline = contorno, outlineVariant = lerp(cartao, sobreCartao, .42f),
-            surfaceBright = realce, surfaceDim = cartao, surfaceContainerLowest = cartao, surfaceContainerLow = cartao, surfaceContainer = cartao,
+            surfaceBright = realce, surfaceDim = caixa, surfaceContainerLowest = cartao, surfaceContainerLow = cartao, surfaceContainer = cartao,
             surfaceContainerHigh = realce, surfaceContainerHighest = realce, error = legivel(base.error),
         )
     }

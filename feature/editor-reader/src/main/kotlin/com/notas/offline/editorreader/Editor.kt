@@ -497,7 +497,7 @@ private fun JanelaBotao(estado: EstadoEditor, fechar: () -> Unit, escolherNota: 
         title = { Text("Botão") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Escolha(listOf(BotaoDaNota.Tipo.COPIAR to "Copiar", BotaoDaNota.Tipo.LINK to "Link", BotaoDaNota.Tipo.NOTA to "Nota"), tipo, preencher = true) { tipo = it }
+                Escolha(listOf(BotaoDaNota.Tipo.COPIAR to "Copiar", BotaoDaNota.Tipo.LINK to "Link", BotaoDaNota.Tipo.NOTA to "Nota"), tipo, preencher = true, naJanela = true) { tipo = it }
                 when (tipo) {
                     BotaoDaNota.Tipo.COPIAR -> CampoDeTexto(texto, { texto = it }, "Texto para copiar", Modifier.fillMaxWidth())
                     BotaoDaNota.Tipo.LINK -> CampoDeTexto(endereco, { endereco = it.trim() }, "Endereço na internet", Modifier.fillMaxWidth(), opcoes = KeyboardOptions(keyboardType = KeyboardType.Uri))

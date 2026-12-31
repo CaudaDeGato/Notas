@@ -112,7 +112,7 @@ private fun ColorScheme.comFundoNeutro(amoled: Boolean): ColorScheme {
     // No AMOLED, o fundo é preto puro, e o que fica sobre ele só clareia o bastante para se distinguir.
     fun fundo(noEscuro: Int, noAmoled: Int) = cinzas[if (amoled) noAmoled else noEscuro]
     return copy(
-        background = fundo(6, 0), surface = fundo(6, 0), surfaceDim = fundo(6, 0), surfaceBright = fundo(24, 20),
+        background = fundo(6, 0), surface = fundo(6, 0), surfaceDim = fundo(22, 17), surfaceBright = fundo(24, 20),
         surfaceContainerLowest = fundo(4, 0), surfaceContainerLow = fundo(10, 5), surfaceContainer = fundo(12, 6),
         surfaceContainerHigh = fundo(17, 11), surfaceContainerHighest = fundo(22, 17), surfaceVariant = fundo(30, 25),
         surfaceTint = cinzas[80], onBackground = cinzas[90], onSurface = cinzas[90], onSurfaceVariant = cinzas[80],

@@ -176,10 +176,11 @@ fun CampoDeTexto(
 ) = TextField(
     texto, mudar, modifier, enabled, singleLine = true, isError = erro, label = { Text(rotulo) }, supportingText = apoio,
     visualTransformation = transformar, keyboardOptions = opcoes, keyboardActions = acoes, shape = TextFieldDefaults.roundedShape,
-    // Um tom acima do original, para aparecer também dentro de um cartão ou de uma janela.
-    colors = MaterialTheme.colorScheme.surfaceContainerHighest.let { fundo ->
+    // Uma cor só dela, para aparecer também dentro de um cartão ou de uma janela.
+    colors = MaterialTheme.colorScheme.caixaDeTexto.let { fundo ->
         TextFieldDefaults.tonalColors().copy(
             focusedContainerColor = fundo, unfocusedContainerColor = fundo, disabledContainerColor = fundo.copy(alpha = 0.38f), errorContainerColor = fundo,
+            cursorColor = MaterialTheme.colorScheme.cursorSobre(fundo), focusedLabelColor = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     },
 )
@@ -225,6 +226,7 @@ fun CampoDeProcura(
     colors = MaterialTheme.colorScheme.surfaceContainerHigh.let { fundo ->
         TextFieldDefaults.colors(
             focusedContainerColor = fundo, unfocusedContainerColor = fundo,
+            cursorColor = MaterialTheme.colorScheme.cursorSobre(fundo),
             focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent,
             focusedLeadingIconColor = MaterialTheme.colorScheme.onSurface, unfocusedLeadingIconColor = MaterialTheme.colorScheme.onSurface,
             focusedTrailingIconColor = MaterialTheme.colorScheme.onSurface, unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurface,

@@ -1,5 +1,20 @@
 package com.notas.offline
 
+import com.notas.offline.ui.TemaNotas
+import com.notas.offline.ui.ComCores
+import com.notas.offline.editorreader.Escolha
+import com.notas.offline.editorreader.CampoDeTexto
+import com.notas.offline.editorreader.BotaoTexto
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Modifier
+import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.test.doubleClick
 import android.Manifest
 import android.content.Context
@@ -51,9 +66,12 @@ import com.notas.offline.captureocr.Entrada
 import com.notas.offline.captureocr.Reconhecedor
 import com.notas.offline.editorreader.ItemDeMenu
 import com.notas.offline.editorreader.Menu
+import com.notas.offline.editorreader.caixaDeTexto
+import com.notas.offline.editorreader.cursorSobre
 import com.notas.offline.editorreader.destaqueEmTexto
 import com.notas.offline.ui.cores
 import com.notas.offline.ui.esquema
+import com.notas.offline.ui.esquemaDosPaineis
 import com.notas.offline.indexgraph.LeitorLinks
 import com.notas.offline.saf.ArquivosSaf
 import com.notas.offline.saf.Pasta
@@ -2050,6 +2068,73 @@ class AppTest {
         // Os tons escolhidos à mão.
         CorDaNota(Tom.VERMELHO, Tema.ESCURO).esquema.run { assertEquals(Color(0xFF300F18) to Color(0xFF77172E), background to surfaceContainer) }
         CorDaNota(Tom.AZUL, Tema.CLARO, true).esquema.run { assertEquals(Color(0xFF156CDD), background) }
+    }
+
+    /** Nada do que se abre de dentro de uma nota pode sumir no fundo, em nenhuma cor, nem nas cores do app. */
+    @Test fun `caixas, opcoes e listas aparecem em todas as cores`() {
+        fun contraste(a: Color, b: Color) = ColorUtils.calculateContrast(a.toArgb(), b.toArgb())
+        fun distancia(a: Color, b: Color): Float {
+            val espaco = androidx.compose.ui.graphics.colorspace.ColorSpaces.Oklab
+            val x = a.convert(espaco)
+            val y = b.convert(espaco)
+            return kotlin.math.sqrt((x.red - y.red).let { it * it } + (x.green - y.green).let { it * it } + (x.blue - y.blue).let { it * it })
+        }
+        val daNota = Tom.entries.flatMap { tom -> Tema.entries.flatMap { tema -> listOf(false, true).map { CorDaNota(tom, tema, it) } } }
+        val esquemas = daNota.map { it.toString() to it.esquemaDosPaineis } + Tema.entries.flatMap { t -> Destaque.entries.map { "app $t $it" to cores(t, it) } }
+        assertEquals(90, esquemas.size)
+        esquemas.forEach { (nome, esquema) ->
+            esquema.run {
+                mapOf(
+                    "caixa na janela" to (caixaDeTexto to surfaceContainerHigh), "caixa na folha" to (caixaDeTexto to surfaceContainerLow),
+                    "caixa no cartão" to (caixaDeTexto to surfaceContainer), "caixa na tela" to (caixaDeTexto to surface),
+                    "lista na tela" to (surfaceContainerHigh to surface), "lista na folha" to (surfaceContainerHigh to surfaceContainerLow),
+                    "opção na tela" to (surfaceContainer to surface), "escolhida na janela" to (primary to surfaceContainerHigh),
+                    "escolhida na tela" to (primary to surface), "marcado no menu" to (secondaryContainer to surfaceContainerLow),
+                    "marcado na tela" to (secondaryContainer to surface), "cursor" to (cursorSobre(caixaDeTexto) to caixaDeTexto),
+                ).forEach { (parte, par) -> distancia(par.first, par.second).let { assertTrue("$nome $parte $it", it >= .03f) } }
+                val fundos = mapOf("janela" to surfaceContainerHigh, "menu" to surfaceContainerLow, "tela" to surface, "cartão" to surfaceContainer)
+                (fundos + ("caixa" to caixaDeTexto)).forEach { (lugar, fundo) ->
+                    mapOf("texto" to onSurface, "texto suave" to onSurfaceVariant).forEach { (letra, cor) -> contraste(cor, fundo).let { assertTrue("$nome $letra em $lugar $it", it >= 4.45) } }
+                }
+                fundos.forEach { (lugar, fundo) -> contraste(destaqueEmTexto, fundo).let { assertTrue("$nome botão em $lugar $it", it >= 4.45) } }
+                assertTrue("$nome escolhida", contraste(onPrimary, primary) >= 4.4)
+                assertTrue("$nome marcado", contraste(onSecondaryContainer, secondaryContainer) >= 4.45)
+            }
+        }
+    }
+
+    /** As peças de uma janela do editor em todas as cores, para olhar. Uma caixa de texto em janela de verdade não estabiliza no teste. */
+    @Test @Config(qualifiers = "w1500dp-h2300dp-mdpi") fun `janelas em todas as cores, em uma imagem`() {
+        ActivityScenario.launch(PrincipalActivity::class.java).use { cenario ->
+            cenario.onActivity { atividade ->
+                atividade.setContent {
+                    TemaNotas {
+                        Column {
+                            Tom.entries.forEach { tom ->
+                                Row {
+                                    Tema.entries.forEach { tema ->
+                                        listOf(false, true).forEach { invertida ->
+                                            ComCores(CorDaNota(tom, tema, invertida).esquemaDosPaineis) {
+                                                Surface(Modifier.weight(1f).padding(4.dp), MaterialTheme.shapes.large, MaterialTheme.colorScheme.surfaceContainerHigh) {
+                                                    Column(Modifier.padding(10.dp), Arrangement.spacedBy(6.dp)) {
+                                                        Text("${tom.nome} ${tema.nome}${if (invertida) " inv." else ""}")
+                                                        Escolha(listOf(1 to "Copiar", 2 to "Link", 3 to "Nota"), 1, preencher = true, naJanela = true) {}
+                                                        CampoDeTexto("", {}, "Texto para copiar", Modifier.fillMaxWidth())
+                                                        BotaoTexto({}) { Text("Cancelar") }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            tela.onNodeWithText("Rosa AMOLED inv.").assertExists()
+            foto("190-janelas-em-todas-as-cores")
+        }
     }
 
     @Test fun `escolher a cor da nota`() {
