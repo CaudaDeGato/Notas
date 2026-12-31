@@ -41,6 +41,13 @@ jobs:
           if ! grep -Fxq "v$versao" <<< "$publicadas"; then echo "nova=true" >> "$GITHUB_OUTPUT"; fi
       - if: steps.versao.outputs.nova == 'true'
         run: ./gradlew :app:assembleRelease
+      # Sem estes construtores, o scanner fecha o app e o texto das fotos não é lido. Só a redução do APK os tira.
+      - name: Ver se o ML Kit ficou inteiro
+        if: steps.versao.outputs.nova == 'true'
+        run: |
+          sem=$(awk '/^[^ ]/{classe=$0} /^ .* void <init>\(\)$/ && classe ~ /ComponentRegistrar:$|\.(Text|VisionCommon)Registrar:$/ {print classe}' \
+            app/build/outputs/mapping/release/usage.txt)
+          if [ -n "$sem" ]; then echo "Construtores tirados do APK: $sem"; exit 1; fi
       # Troca a assinatura de depuração pela do app. A chave só existe dentro deste passo.
       - name: Assinar
         if: steps.versao.outputs.nova == 'true'
