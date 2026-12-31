@@ -380,8 +380,8 @@ private fun TelaPrincipal(
                             }
                             if (ilhas > 0) item(key = "ilhas") {
                                 Cartao(Modifier.animateItem()) {
-                                    Text(if (ilhas == 1) "1 documento sem ligações" else "$ilhas documentos sem ligações", style = MaterialTheme.typography.titleMedium)
-                                    Texto("Nenhuma nota leva a eles, e eles não levam a nenhuma. Não é um erro; ligar ajuda a encontrar depois.")
+                                    Text(if (ilhas == 1) "1 nota sem ligações" else "$ilhas notas sem ligações", style = MaterialTheme.typography.titleMedium)
+                                    Texto("Nenhuma outra leva a elas, e elas não levam a nenhuma. Não é um erro; ligar ajuda a encontrar depois.")
                                     BotaoContorno({ modelo.chip = ""; modelo.busca = "orfao"; mudarAba(Aba.WIKI) }) { Text("Ver quais são") }
                                 }
                             }
@@ -397,7 +397,7 @@ private fun TelaPrincipal(
                                 val contexto = LocalContext.current
                                 Cartao {
                                     Text("Abrir o app em", style = MaterialTheme.typography.titleMedium)
-                                    Escolha(listOf(false to Aba.ENTRADA.nome, true to Aba.WIKI.nome), Ajustes.abrirNaWiki, Modifier.fillMaxWidth(), preencher = true) {
+                                    Escolha(listOf(false to Aba.ENTRADA.titulo, true to Aba.WIKI.nome), Ajustes.abrirNaWiki, Modifier.fillMaxWidth(), preencher = true) {
                                         Ajustes.mudarAbertura(contexto, it)
                                     }
                                 }
@@ -433,7 +433,7 @@ private fun TelaPrincipal(
                             }
                             item {
                                 Box(Modifier.padding(16.dp)) {
-                                    Texto("${estado.catalogo.documentos.size} documentos lidos. O índice é refeito a partir dos arquivos sempre que o app abre.")
+                                    Texto(estado.catalogo.documentos.size.let { if (it == 1) "1 nota lida" else "$it notas lidas" } + ". O índice é refeito a partir dos arquivos sempre que o app abre.")
                                 }
                             }
                         }

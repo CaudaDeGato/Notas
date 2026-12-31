@@ -77,7 +77,7 @@ fun BarraDaSelecao(estado: EstadoWiki, modelo: WikiViewModel, ativa: Boolean) {
                 listOf(
                     listOf(ItemDeMenu("Marcar tudo o que aparece") { modelo.marcarTudo() }),
                     listOfNotNull(
-                        if (naEntrada) ItemDeMenu("Tirar da Entrada") { modelo.tirarSelecaoDaEntrada() } else null,
+                        if (naEntrada) ItemDeMenu("Tirar da caixa de entrada") { modelo.tirarSelecaoDaEntrada() } else null,
                         if (quantas > 1) ItemDeMenu("Juntar em uma nota só") { juntando = true } else null,
                         ItemDeMenu("Fazer lista de compras") { modelo.comprasDaSelecao() },
                     ),
@@ -129,11 +129,11 @@ fun BarraDaSelecao(estado: EstadoWiki, modelo: WikiViewModel, ativa: Boolean) {
         }
         AlertDialog(
             onDismissRequest = { excluindo = false },
-            title = { Text(if (quantas == 1) "Enviar 1 para a lixeira?" else "Enviar $quantas para a lixeira?") },
+            title = { Text(if (quantas == 1) "Enviar 1 nota para a lixeira?" else "Enviar $quantas notas para a lixeira?") },
             text = {
                 Text(
                     if (afetadas.isEmpty()) "Os arquivos vão para a pasta lixeira e não são excluídos."
-                    else "Estes documentos ficarão com link quebrado:\n" + afetadas.take(8).joinToString("\n") { "• ${it.titulo}" } +
+                    else "Estas notas ficarão com link quebrado:\n" + afetadas.take(8).joinToString("\n") { "• ${it.titulo}" } +
                         if (afetadas.size > 8) "\ne mais ${afetadas.size - 8}" else "",
                 )
             },

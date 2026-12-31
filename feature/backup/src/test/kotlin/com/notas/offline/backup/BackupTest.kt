@@ -55,16 +55,17 @@ class BackupTest {
     @Test fun `backup confere no computador e nunca substitui outro`() {
         encher()
         por("notas/x.md.wiki-novo.tmp", "pela metade")
-        File(pasta, "wiki-backup--2026-12-19.zip.wiki-novo.tmp").writeText("interrompido")
+        File(pasta, "notas-backup--2026-12-19.zip.wiki-novo.tmp").writeText("interrompido")
+        File(pasta, "wiki-backup--2026-12-18.zip").writeText("nome antigo") // fica na pasta, mas não entra na lista
         var ultimo = 0 to 0
-        assertEquals("wiki-backup--2026-12-20.zip", backup.criar { feitos, total -> ultimo = feitos to total }.texto)
+        assertEquals("notas-backup--2026-12-20.zip", backup.criar { feitos, total -> ultimo = feitos to total }.texto)
         assertEquals(4 to 4, ultimo)
-        assertEquals("wiki-backup--2026-12-20--2.zip", backup.criar().texto)
-        assertEquals(listOf("wiki-backup--2026-12-20--2.zip", "wiki-backup--2026-12-20.zip"), backup.listar().map { it.caminho.texto })
-        assertEquals(2, pasta.list()!!.size)
+        assertEquals("notas-backup--2026-12-20--2.zip", backup.criar().texto)
+        assertEquals(listOf("notas-backup--2026-12-20--2.zip", "notas-backup--2026-12-20.zip"), backup.listar().map { it.caminho.texto })
+        assertEquals(3, pasta.list()!!.size)
 
         val solto = File(tmp, "solto").apply { mkdir() }
-        ZipFile(File(pasta, "wiki-backup--2026-12-20.zip")).use { zip ->
+        ZipFile(File(pasta, "notas-backup--2026-12-20.zip")).use { zip ->
             assertTrue(zip.getEntry("lixeira/").isDirectory)
             zip.entries().asSequence().filter { !it.isDirectory }.forEach { e ->
                 File(solto, e.name).apply { parentFile.mkdirs() }.writeBytes(zip.getInputStream(e).readBytes())

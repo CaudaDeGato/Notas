@@ -231,7 +231,8 @@ fun TelaNota(nota: NotaAberta, estado: EstadoWiki, modelo: WikiViewModel, captur
                                             listOf(
                                                 listOfNotNull(
                                                     if (titulos.size > 1 && sumarioNoMenu) ItemDeMenu("Sumário") { vendoSumario = true } else null,
-                                                    ItemDeMenu("Ver ligações") { ligacoes = true },
+                                                    // Uma nota da lixeira não entra no mapa.
+                                                    if (documento != null) ItemDeMenu("Ver ligações") { ligacoes = true } else null,
                                                     if (nota.editavel && !nota.tituloFixo) ItemDeMenu("Versões anteriores") { modelo.abrirVersoes() } else null,
                                                     if (documento != null) ItemDeMenu(if (fixada) "Desafixar do topo" else "Fixar no topo") { modelo.fixar(documento) } else null,
                                                 ),
@@ -246,7 +247,7 @@ fun TelaNota(nota: NotaAberta, estado: EstadoWiki, modelo: WikiViewModel, captur
                                                     ItemDeMenu("Salvar como modelo") { nomeDoModelo = nota.titulo },
                                                 ),
                                                 listOfNotNull(
-                                                    if (area == EstruturaWiki.CAIXA_DE_ENTRADA.nome) ItemDeMenu("Tirar da Entrada") { modelo.tirarDaEntrada() } else null,
+                                                    if (area == EstruturaWiki.CAIXA_DE_ENTRADA.nome) ItemDeMenu("Tirar da caixa de entrada") { modelo.tirarDaEntrada() } else null,
                                                     if (area == EstruturaWiki.LIXEIRA.nome) ItemDeMenu("Restaurar") { modelo.restaurarAberta() } else null,
                                                     if (area != EstruturaWiki.LIXEIRA.nome) ItemDeMenu("Enviar para a lixeira") { excluindo = true } else null,
                                                 ),
@@ -360,7 +361,7 @@ fun TelaNota(nota: NotaAberta, estado: EstadoWiki, modelo: WikiViewModel, captur
             text = {
                 Text(
                     if (referencias.isEmpty()) "Nenhuma nota tem link para esta. Os arquivos vão para a pasta lixeira e não são excluídos."
-                    else "Estes documentos têm link para cá e ficarão com link quebrado:\n" + referencias.joinToString("\n") { "• ${it.titulo}" },
+                    else "Estas notas têm link para cá e ficarão com link quebrado:\n" + referencias.joinToString("\n") { "• ${it.titulo}" },
                 )
             },
             confirmButton = { BotaoTexto({ excluindo = false; modelo.paraLixeira() }) { Text("Enviar para a lixeira") } },
@@ -473,7 +474,7 @@ private fun LinkQuebrado(link: LinkInterno, estado: EstadoWiki, editavel: Boolea
         Text("O destino de \"$rotulo\" não existe mais." + if (editavel) " Escolha outra nota ou tire o link e deixe só o texto." else "")
         estado.destinoNaLixeira?.let { doc ->
             Cartao {
-                Text("Ele está na lixeira", style = MaterialTheme.typography.titleMedium)
+                Text("Ela está na lixeira", style = MaterialTheme.typography.titleMedium)
                 Texto("${doc.titulo}\n${doc.caminho}")
                 Botao(modelo::trazerDestinoDeVolta) { Text("Trazer de volta") }
             }

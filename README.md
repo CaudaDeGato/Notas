@@ -73,10 +73,10 @@ atualizam para a 1.0.0. O pacote do código tem o mesmo nome desde a 1.0.1.
 * **Sem aviso de troca de filtro** (seção 6.2), por decisão de projeto em 24/12/2026. Um `filtro_ate` já gravado fica no arquivo.
 * **Campos a mais**: `origem_dominio` e `capturado_em` no que chega pelo compartilhar.
 * **Rendimento e tempo** da receita são campos, não uma seção do texto.
-* **Notas fixadas** ficam em `_sistema/fixadas.json`, por ID, para não mexer no texto das notas. A ordem da lista é uma
+* **Notas fixadas** ficam em `_sistema/fixadas.json`, por ID, para não mexer no texto das notas. Sobem na aba Notas e na Entrada. A ordem da lista é uma
   preferência do aparelho.
 * **Tudo é nota na tela**, por decisão de projeto em 24/12/2026: `itens/` e `notas/` continuam no disco, mas o app não fala em "item" nem mostra a
-  área nas listas. "Tirar da Entrada" leva para `itens/` o que tem pasta e para `notas/` o que é solto.
+  área nas listas. "Tirar da caixa de entrada" leva para `itens/` o que tem pasta e para `notas/` o que é solto.
 * **Itens só com texto**: até a 0.10.1, mover para itens criava uma pasta sem necessidade. Na primeira leitura de cada wiki, em silêncio, o app
   devolve a `notas/` as pastas de `itens/` que só têm `nota.md` e `meta.json`. O `meta.json` e o texto de antes ficam em `_sistema/migracao/`.
   Fica como está a pasta em que algo se perderia, a que tem duas versões e, até a vez seguinte, a que tem um rascunho aberto.
@@ -114,6 +114,7 @@ atualizam para a 1.0.0. O pacote do código tem o mesmo nome desde a 1.0.1.
   amore" tem um alias só, com a foto, e não acompanha a cor de destaque. A troca só acontece quando o app sai da tela, e não
   quando ele abre a câmera ou a escolha de arquivo. A tela se chama `PrincipalActivity`, e `MainActivity` é o alias do ícone azul com o nome Notas: não mude esse
   nome, porque os ícones já postos na tela inicial apontam para ele.
+  O menu Compartilhar do Android continua com o nome e o ícone padrão: desde o Android 10, ele só usa os da tag `application`.
 * **Separadores**: toda nota fechada tem uma linha entre nome, texto e tags (`Separador`, em `Pecas.kt`).
 * **Título na leitura**, por decisão de projeto em 26/12/2026: aparece inteiro abaixo dos botões, do tamanho de um título `#`
   (`BarraEmCartao`, em `Pecas.kt`), e volta a uma linha só, dentro da barra, ao rolar. Na edição é igual, e ali o título é o campo de escrita.
@@ -128,9 +129,12 @@ atualizam para a 1.0.0. O pacote do código tem o mesmo nome desde a 1.0.1.
   cada um sozinho em uma linha. Só assim, porque um botão no meio de uma frase abriria um buraco entre as linhas. Em linhas seguidas, ficam lado a lado.
   Sem o que copiar ou abrir, a marca aparece como foi escrita. No PDF e no texto compartilhado sai o nome com o que o botão guarda; nas listas, só o nome.
 * **Organizar cartões** (`OrdemDosCartoes.kt`): item do menu, só em nota com `&nc;`. "Concluir" grava a ordem no texto e oferece "Desfazer"; sair de outro jeito não muda nada.
+* **Palavras na tela**: sempre "nota", nunca "documento", salvo no que se digitaliza; e "caixa de entrada" em tudo, menos na aba, que é "Entrada". Datas em 31/12/2026.
+* **Nome dos backups**: `notas-backup--aaaa-mm-dd.zip` desde a 1.0.2, no lugar do `wiki-backup--` da especificação. A lista só mostra os que têm esse nome;
+  os antigos ainda abrem por "Restaurar de outro arquivo".
 * **Nomes na tela**: o alto da aba das notas mostra o nome escolhido para o app; a aba embaixo é sempre "Notas". A pasta e o identificador não mudam com essa escolha.
 * **Barra das abas** (`BarraDeBaixo`, em `Pecas.kt`): cartão solto, como as barras da nota. A lista acaba acima dela. A barra da seleção é igual.
-* **Filtro padrão**: a aba Notas começa em "Fora da entrada" (`FORA_DA_ENTRADA`), e a busca segue o filtro. "Tudo" inclui a Entrada.
+* **Filtro padrão**: a aba Notas começa em "Fora da caixa de entrada" (`FORA_DA_ENTRADA`), e a busca segue o filtro. "Tudo" inclui a Entrada.
 * **Traço dos ícones**: 2 dp no tamanho de 24 dp, e 1,5 dp nos de 18 dp. A exceção é o Negrito, com 3,6 dp. Do Material Symbols, use a versão de 24 px.
 * **Cor dos ícones**: a do título da nota, ou da tela (`onSurface` ou `onBackground`), nunca a de destaque. Um botão ligado se mostra pelo fundo.
 * **Vão entre ícones**: em uma barra, use `BotaoDeBarra` ou `AlternarDeBarra`, que medem o desenho e deixam 24 dp visíveis (`VAO_ENTRE_ICONES`) entre um

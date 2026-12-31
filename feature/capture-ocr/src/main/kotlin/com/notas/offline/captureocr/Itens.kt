@@ -99,7 +99,7 @@ class Itens(
 
     /** Tira da caixa de entrada: com pasta vai para `itens/`, e solta vai para `notas/`. Os links seguem o ID e continuam valendo. */
     fun tirarDaEntrada(documento: Documento): CaminhoWiki {
-        val nota = documento.nota ?: throw IOException("Este documento ainda não tem texto.")
+        val nota = documento.nota ?: throw IOException("Esta nota ainda não tem texto.")
         return if (documento.temPasta) ops.moverComNomeLivre(documento.caminho, EstruturaWiki.ITENS) / nota.nome
         else ops.moverComNomeLivre(nota, EstruturaWiki.NOTAS)
     }
@@ -123,7 +123,7 @@ class Itens(
 
     /** Muda as tags no mesmo lugar em que elas moram. */
     private fun mudarTags(documento: Documento, mudar: (List<String>) -> List<String>) {
-        val nota = documento.nota ?: throw IOException("Este documento ainda não tem texto.")
+        val nota = documento.nota ?: throw IOException("Esta nota ainda não tem texto.")
         val bytes = ops.lerBytes(nota)
         val texto = bytes.toString(Charsets.UTF_8)
         if (!texto.toByteArray(Charsets.UTF_8).contentEquals(bytes)) throw IOException("O arquivo não está em UTF-8.")

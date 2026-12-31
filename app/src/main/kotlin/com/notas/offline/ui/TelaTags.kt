@@ -79,8 +79,8 @@ fun TelaTags(estado: EstadoWiki, modelo: WikiViewModel, verDocumentos: (String) 
             title = { Text(if (t.para == null) "Tirar $nomes?" else "Trocar $nomes por #${t.para}?") },
             text = {
                 Text(
-                    if (t.para == null) "A tag sai de todos os documentos. As notas continuam onde estão."
-                    else "Depois de juntar, não dá para saber quais documentos tinham cada tag.",
+                    if (t.para == null) "A tag sai de todas as notas, e elas continuam onde estão."
+                    else "Depois de juntar, não dá para saber quais notas tinham cada tag.",
                 )
             },
             confirmButton = { BotaoTexto({ troca = null; modelo.trocarTags(t.de, t.para) }) { Text(if (t.para == null) "Tirar" else "Juntar") } },
@@ -110,4 +110,4 @@ private fun OpcoesDaTag(tag: TagUsada, tags: List<TagUsada>, ver: () -> Unit, tr
     }
 }
 
-private fun quantos(n: Int) = if (n == 1) "1 documento" else "$n documentos"
+private fun quantos(n: Int) = if (n == 1) "1 nota" else "$n notas"

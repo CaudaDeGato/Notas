@@ -60,6 +60,13 @@ data class Catalogo(val documentos: List<Documento>, val problemas: List<Problem
 internal fun Frontmatter.titulo() = texto("titulo")
     ?: corpo.lineSequence().firstOrNull { it.startsWith("# ") }?.drop(2)?.trim()?.takeIf { it.isNotEmpty() }
 
+private fun tituloDoNome(nome: String) =
+    NomeArquivo.ler(nome).base.replace('-', ' ').trim().replaceFirstChar { it.uppercase() }.ifEmpty { nome }
+
+/** O título com que as listas mostram a nota do arquivo [nota], quando ela não tem `meta.json`. */
+fun tituloDaNota(nota: CaminhoWiki, conteudo: Frontmatter): String = conteudo.titulo()
+    ?: tituloDoNome(if (nota.nome == EstruturaWiki.NOTA && nota.partes.size > 2) nota.pai.nome else nota.nome.substringBeforeLast('.'))
+
 /** Lê a wiki inteira a partir dos arquivos. Somente leitura: nada é criado, movido ou corrigido aqui. */
 class LeitorDaWiki(private val ops: OperacoesArquivo) {
 
@@ -180,8 +187,6 @@ class LeitorDaWiki(private val ops: OperacoesArquivo) {
     }
 
     private fun Frontmatter.id() = texto("id")?.let(IdEstavel::lerOuNulo)
-    private fun tituloDoNome(nome: String) =
-        NomeArquivo.ler(nome).base.replace('-', ' ').trim().replaceFirstChar { it.uppercase() }.ifEmpty { nome }
 
     private fun visiveis(pasta: CaminhoWiki) = ops.listar(pasta)
         .filter { !it.caminho.nome.startsWith('.') && !EscritaAtomica.ehTemporario(it.caminho.nome) }

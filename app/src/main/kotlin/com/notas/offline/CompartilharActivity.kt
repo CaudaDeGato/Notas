@@ -151,7 +151,7 @@ class CompartilharActivity : ComponentActivity() {
                     val (caminho, abrir) = modelo.pronto ?: return@LaunchedEffect
                     if (abrir) startActivity(
                         Intent(this@CompartilharActivity, PrincipalActivity::class.java).putExtra(PrincipalActivity.ABRIR, caminho.texto).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                    ) else Toast.makeText(this@CompartilharActivity, "Salvo na caixa de entrada", Toast.LENGTH_SHORT).show()
+                    ) else Toast.makeText(this@CompartilharActivity, "Salvo na caixa de entrada.", Toast.LENGTH_SHORT).show()
                     finish()
                 }
                 // Fechar no meio da cópia tiraria o acesso aos arquivos do outro aplicativo.

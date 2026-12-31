@@ -68,6 +68,7 @@ import com.notas.offline.editorreader.porExtenso
 import com.notas.offline.indexgraph.Montagem
 import com.notas.offline.indexgraph.SecaoDaNota
 import com.notas.offline.indexgraph.secoes
+import com.notas.offline.indexgraph.tituloDaNota
 import com.notas.offline.indexgraph.ListaDeCompras
 import com.notas.offline.indexgraph.NomeArquivo
 import com.notas.offline.indexgraph.Problema
@@ -177,7 +178,7 @@ data class EstadoWiki(
     /** Conteúdo da tela da lixeira; nulo quando ela está fechada. */
     val telaDaLixeira: List<Documento>? = null,
     val telaDasTags: Boolean = false,
-    /** IDs das notas no topo da Wiki. */
+    /** IDs das notas no topo das listas. */
     val fixadas: Set<String> = emptySet(),
     /** Cor própria das notas que têm uma, por ID. */
     val cores: Map<String, CorDaNota> = emptyMap(),
@@ -218,9 +219,10 @@ data class EstadoWiki(
 
     val totalPendencias: Int get() = pendencias.conflitos.size + pendencias.sugestoes.size + catalogo.problemas.size + backupsAlterados.size
 
-    /** Caixa de entrada, com o mais novo primeiro. */
+    /** Caixa de entrada, com as fixadas no topo e o mais novo primeiro. */
     val entrada: List<Documento> by lazy {
-        catalogo.documentos.filter { it.area == Area.CAIXA_DE_ENTRADA }.sortedByDescending { it.modificadoEmMs }
+        catalogo.documentos.filter { it.area == Area.CAIXA_DE_ENTRADA }
+            .sortedWith(compareBy<Documento> { it.id?.texto !in fixadas }.thenByDescending { it.modificadoEmMs })
     }
 }
 
@@ -365,7 +367,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
              }
     }
 
-    /** Quem escreve uma pasta na busca já disse onde procurar, e "Fora da entrada" poderia contradizer. */
+    /** Quem escreve uma pasta na busca já disse onde procurar, e "Fora da caixa de entrada" poderia contradizer. */
     private fun filtroEmUso() = if (chip == FORA_DA_ENTRADA && "pasta:" in busca) "" else chip
 
     private suspend fun lerLixeira(): List<Documento> {
@@ -435,7 +437,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
     fun fecharLixeira() = _estado.update { it.copy(telaDaLixeira = null) }
 
     private fun deVolta(caminho: CaminhoWiki) =
-        if (caminho.partes.first() == EstruturaWiki.CAIXA_DE_ENTRADA.nome) "De volta na Entrada." else "De volta nas Notas."
+        if (caminho.partes.first() == EstruturaWiki.CAIXA_DE_ENTRADA.nome) "De volta na caixa de entrada." else "De volta nas Notas."
 
     fun restaurarDaLixeira(documento: Documento) {
         val acesso = acesso ?: return
@@ -453,7 +455,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
     /** Renomeia, junta ou tira tags em todos os documentos que as usam, menos nos da lixeira. */
     fun trocarTags(de: List<String>, para: String?) = emLote(
         _estado.value.catalogo.documentos.filter { doc -> doc.tags.any { it in de } },
-        if (para == null) "sem ${de.joinToString(" e ") { "#$it" }}" else "com #$para",
+        if (para == null) de.joinToString(" e ") { "#$it" }.let { Feito("ficou sem $it", "ficaram sem $it") } else Feito("ficou com #$para", "ficaram com #$para"),
     ) { acesso, documento -> acesso.itens.trocarTags(documento, de, para) }
 
     // --- Fixar e organizar várias ---
@@ -467,7 +469,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
             if (documento.id == null && aberta != null) reler(acesso, aberta)
             val antes = acesso.fixadas.ler()
             acesso.fixadas.gravar(if (id in antes) antes - id else antes + id)
-            avisar(if (id in antes) "Não está mais fixada." else "Fixada no topo das Notas.")
+            avisar(if (id in antes) "Não está mais fixada." else if (documento.area == Area.CAIXA_DE_ENTRADA) "Fixada no topo da caixa de entrada." else "Fixada no topo das Notas.")
             atualizar()
         }
     }
@@ -520,18 +522,25 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun selecionados(): List<Documento> = _estado.value.let { e -> aVista(e).filter { it.caminho in e.selecao } }
 
-    fun selecaoParaLixeira() = emLote(selecionados().filter { it.area != Area.LIXEIRA }, "na lixeira") { acesso, documento ->
+    fun selecaoParaLixeira() = emLote(selecionados().filter { it.area != Area.LIXEIRA }, Feito("foi para a lixeira", "foram para a lixeira")) { acesso, documento ->
         acesso.itens.paraLixeira(documento.caminho)
     }
 
-    fun tirarSelecaoDaEntrada() = emLote(selecionados().filter { it.area == Area.CAIXA_DE_ENTRADA }, "fora da Entrada") { acesso, documento ->
+    fun tirarSelecaoDaEntrada() = emLote(selecionados().filter { it.area == Area.CAIXA_DE_ENTRADA }, Feito("saiu da caixa de entrada", "saíram da caixa de entrada")) { acesso, documento ->
         acesso.itens.tirarDaEntrada(documento)
     }
 
-    fun marcarSelecao(tags: List<String>) = emLote(selecionados(), "com a tag") { acesso, documento -> acesso.itens.marcar(documento, tags) }
+    fun marcarSelecao(tags: List<String>) = emLote(
+        selecionados(), tags.joinToString(" e ") { "#$it" }.let { Feito("recebeu $it", "receberam $it") },
+    ) { acesso, documento -> acesso.itens.marcar(documento, tags) }
+
+    /** O que aconteceu com uma nota e com várias, para o aviso. */
+    private class Feito(private val uma: String, private val varias: String) {
+        fun com(quantas: Int) = when (quantas) { 0 -> "Nenhuma nota $uma."; 1 -> "1 nota $uma."; else -> "$quantas notas $varias." }
+    }
 
     /** Faz o que der: um documento com problema não impede os outros. */
-    private fun emLote(escolhidos: List<Documento>, feito: String, acao: (Acesso, Documento) -> Unit) {
+    private fun emLote(escolhidos: List<Documento>, feito: Feito, acao: (Acesso, Documento) -> Unit) {
         val acesso = acesso ?: return
         desmarcarTudo()
         noDisco {
@@ -547,7 +556,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
                 }
             }
             val certos = escolhidos.size - falhas.size
-            avisar("$certos $feito." + if (falhas.isEmpty()) "" else " Não deu com ${falhas.size}: ${falhas.first()}")
+            avisar(feito.com(certos) + if (falhas.isEmpty()) "" else " Não deu com ${falhas.size}: ${falhas.first()}")
             atualizar()
         }
     }
@@ -569,7 +578,9 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
                 "\n\n## Receitas\n" + links.joinToString("\n") { "- $it" } + "\n"
             val editor = EstadoEditor.novo(corpo, "Lista de compras de ${LocalDate.now().format(DateTimeFormatter.ofPattern("dd/MM/yyyy"))}")
             mostrar(NotaAberta(null, "", Frontmatter.ler(""), null, editor))
-            if (comLista.size < receitas.size) avisar("${receitas.size - comLista.size} sem ingredientes em lista ficaram de fora.")
+            if (comLista.size < receitas.size) (receitas.size - comLista.size).let { n ->
+                avisar(if (n == 1) "1 nota sem ingredientes em lista ficou de fora." else "$n notas sem ingredientes em lista ficaram de fora.")
+            }
             atualizar()
         }
     }
@@ -673,13 +684,13 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
     /** Copia o código como está escrito na nota. */
     fun copiarCor(codigo: String) {
         getApplication<Application>().getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("cor", codigo))
-        avisar("Código ${CorEscrita.tipo(codigo)} copiado")
+        avisar("Código ${CorEscrita.tipo(codigo)} copiado.")
     }
 
     /** Copia o texto de um botão da nota. */
     fun copiarTexto(texto: String) {
         getApplication<Application>().getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("texto", texto))
-        avisar("Texto copiado")
+        avisar("Texto copiado.")
     }
 
     fun deixarLinkQuebrado() = _estado.update { it.copy(linkQuebrado = null, destinoNaLixeira = null) }
@@ -711,7 +722,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun lerNota(acesso: Acesso, caminho: CaminhoWiki, titulo: String): NotaAberta {
+    private fun lerNota(acesso: Acesso, caminho: CaminhoWiki, titulo: String? = null): NotaAberta {
         val bytes = acesso.ops.lerBytes(caminho)
         val texto = bytes.toString(Charsets.UTF_8)
         val conteudo = Frontmatter.ler(texto)
@@ -723,7 +734,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
             (MetaJson.ler(t) as? LeituraMeta.Valida)?.let { MetaLido(it.meta.comCabecalho(conteudo, notaMaisNova).first, t) }
         }
         return NotaAberta(
-            caminho, meta?.meta?.titulo ?: titulo, conteudo, bytes.sha256(),
+            caminho, meta?.meta?.titulo ?: titulo ?: tituloDaNota(caminho, conteudo), conteudo, bytes.sha256(),
             editavel = texto.toByteArray(Charsets.UTF_8).contentEquals(bytes),
             detalhes = meta?.meta?.let { m -> Detalhes(m.tipo, m.campos.keys.mapNotNull { k -> m.campo(k)?.let { k to it } }.toMap(), m.tags) }
                 ?: Detalhes(conteudo.texto("tipo"), conteudo.campos(), conteudo.lista("tags")),
@@ -1087,7 +1098,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
                 true
             }
         }
-        return if (falhas == 0) "" else " Não consegui corrigir os links de $falhas; veja em Pendências."
+        return if (falhas == 0) "" else " Não consegui corrigir os links de ${if (falhas == 1) "1 nota" else "$falhas notas"}; veja em Pendências."
     }
 
     private fun camposEmLinhas(nota: NotaAberta): List<String> {
@@ -1190,8 +1201,8 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
         val acesso = acesso ?: return
         val caminho = try { CaminhoWiki.de(texto) } catch (_: IllegalArgumentException) { return }
         noDisco {
-            if (_estado.value.aberta?.editor != null) avisar("Salvei na caixa de entrada. Termine esta nota e abra a outra pela Entrada.")
-            else lerNota(acesso, caminho, caminho.nome).let { nota -> _estado.update { it.copy(aberta = nota, visita = it.visita + 1) } }
+            if (_estado.value.aberta?.editor != null) avisar("Salvei na caixa de entrada. Termine esta nota e abra a outra por lá.")
+            else lerNota(acesso, caminho).let { nota -> _estado.update { it.copy(aberta = nota, visita = it.visita + 1) } }
         }
     }
 
@@ -1209,7 +1220,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
 
     fun tirarDaEntrada() = comDocumento { acesso, documento, nota ->
         mostrar(lerNota(acesso, acesso.itens.tirarDaEntrada(documento), nota.titulo))
-        avisar("Saiu da Entrada.")
+        avisar("A nota saiu da caixa de entrada.")
     }
 
     fun restaurarAberta() = comDocumento { acesso, documento, _ ->
@@ -1219,9 +1230,9 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun paraLixeira() = comDocumento { acesso, documento, _ ->
-        val destino = acesso.itens.paraLixeira(documento.caminho)
+        acesso.itens.paraLixeira(documento.caminho)
         mostrar(null)
-        avisar("Foi para $destino. Nada foi excluído.")
+        avisar("A nota foi para a lixeira. Nada foi excluído.")
     }
 
     fun salvarComoModelo(nome: String) {
@@ -1349,7 +1360,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
             val editor = EstadoEditor.novo(rascunho.texto, rascunho.titulo, rascunho.detalhes)
             val original = rascunho.caminho?.takeIf { acesso.ops.info(it) != null }
             val nota = if (original == null) NotaAberta(null, "", Frontmatter.ler(""), null, editor, corNova = rascunho.cor)
-            else lerNota(acesso, original, rascunho.titulo).copy(sha256 = rascunho.sha256, editor = editor)
+            else lerNota(acesso, original).copy(sha256 = rascunho.sha256, editor = editor)
             if (_estado.value.aberta == null) {
                 mostrar(nota)
                 avisar("Recuperei o texto que você ainda não tinha salvado.")
@@ -1466,7 +1477,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
         noDisco(aoTerminar = { it.copy(salvando = false, conflito = null) }) {
             try {
                 acesso.reconciliador.resolver(comparado, decisao)
-                avisar(if (decisao == Decisao.SEPARAR) "Agora são dois documentos separados." else "Resolvido. A outra versão está na pasta lixeira.")
+                avisar(if (decisao == Decisao.SEPARAR) "Agora são duas notas separadas." else "Resolvido. A outra versão está na pasta lixeira.")
             } catch (_: MudouForaDoApp) {
                 avisar("Uma das versões mudou agora há pouco. Nada foi alterado: abra o conflito de novo.")
             }

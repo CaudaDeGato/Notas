@@ -81,7 +81,7 @@ import com.notas.offline.indexgraph.Modelos
 import com.notas.offline.indexgraph.Origem
 
 /** O primeiro já vem marcado, porque a Entrada tem a aba dela. */
-private val CHIPS = listOf("Fora da entrada" to WikiViewModel.FORA_DA_ENTRADA, "Tudo" to "", "Receitas" to "tipo:receita", "Manuais" to "tipo:manual", "Com texto extraído" to "com-ocr")
+private val CHIPS = listOf("Fora da caixa de entrada" to WikiViewModel.FORA_DA_ENTRADA, "Tudo" to "", "Receitas" to "tipo:receita", "Manuais" to "tipo:manual", "Com texto extraído" to "com-ocr")
 
 private val FILTROS = listOf(
     "pasta:caixa-de-entrada" to "Só uma pasta: caixa-de-entrada ou lixeira",
@@ -140,7 +140,7 @@ private fun LazyStaggeredGridScope.itensDaBusca(estado: EstadoWiki, modelo: Wiki
     if (achados.isEmpty() && !estado.lendo) item(span = StaggeredGridItemSpan.FullLine) {
         Texto(
             if (estado.catalogo.documentos.isEmpty()) "Nada aqui ainda. Toque em + para escrever a primeira nota."
-            else if (modelo.chip == WikiViewModel.FORA_DA_ENTRADA) "Nada encontrado fora da Entrada. Toque em Tudo para procurar nela também."
+            else if (modelo.chip == WikiViewModel.FORA_DA_ENTRADA) "Nada encontrado fora da caixa de entrada. Toque em Tudo para procurar nela também."
             else "Nada encontrado. Confira os filtros ou tente outra palavra.",
         )
     }

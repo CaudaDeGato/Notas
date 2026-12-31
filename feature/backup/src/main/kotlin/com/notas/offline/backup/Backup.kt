@@ -60,7 +60,7 @@ class Backup(
 
     fun criar(progresso: (feitos: Int, total: Int) -> Unit = { _, _ -> }): CaminhoWiki {
         limparInterrompidos()
-        val base = "wiki-backup--${LocalDate.now(relogio)}"
+        val base = "notas-backup--${LocalDate.now(relogio)}"
         val destino = generateSequence(1) { it + 1 }.map { CaminhoWiki.de(if (it == 1) "$base.zip" else "$base--$it.zip") }
             .first { backups.info(it) == null }
         val entradas = mutableListOf<EntradaArquivo>()
@@ -205,7 +205,7 @@ class Backup(
     /** Um backup que parou no meio deixa só o temporário, que nunca chegou a ser um backup. */
     private fun limparInterrompidos() {
         val nomes = backups.listar(CaminhoWiki.RAIZ).map { it.caminho }
-        nomes.filter { it.nome.startsWith("wiki-backup--") && it.nome.endsWith(EscritaAtomica.SUFIXO_NOVO) }.forEach(backups::excluirArquivo)
+        nomes.filter { it.nome.startsWith("notas-backup--") && it.nome.endsWith(EscritaAtomica.SUFIXO_NOVO) }.forEach(backups::excluirArquivo)
     }
 
     private fun pastaLivre(ops: OperacoesArquivo, base: CaminhoWiki): CaminhoWiki =
@@ -213,5 +213,5 @@ class Backup(
 
     private fun MessageDigest.emHex() = digest().joinToString("") { "%02x".format(it) }
 
-    private companion object { val NOME = Regex("wiki-backup--(\\d{4}-\\d{2}-\\d{2})(?:--\\d+)?\\.zip") }
+    private companion object { val NOME = Regex("notas-backup--(\\d{4}-\\d{2}-\\d{2})(?:--\\d+)?\\.zip") }
 }

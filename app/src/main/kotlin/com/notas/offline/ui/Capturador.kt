@@ -100,7 +100,7 @@ fun rememberCapturador(aoReceber: (titulo: String, List<Entrada>) -> Unit, avisa
                 .build()
             if (atividade != null) GmsDocumentScanning.getClient(opcoes).getStartScanIntent(atividade)
                 .addOnSuccessListener { scanner.launch(IntentSenderRequest.Builder(it).build()) }
-                .addOnFailureListener { avisar("O scanner do Google não está disponível agora. Use a opção Foto.") }
+                .addOnFailureListener { avisar("O scanner do Google não está disponível agora. Use a opção Tirar foto.") }
         },
         arquivos = { seletor.launch(arrayOf("*/*")) },
         colar = {

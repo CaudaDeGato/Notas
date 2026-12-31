@@ -36,7 +36,8 @@ import com.notas.offline.editorreader.PainelComLista
 import com.notas.offline.syncreconcile.Comparacao
 import java.time.format.DateTimeFormatter
 
-private val QUANDO = DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm")
+/** O formato de data e hora das versões e do conflito. */
+internal val QUANDO = DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm")
 
 @Composable
 fun TelaVersoes(nota: NotaAberta, versoes: List<Versao>, modelo: WikiViewModel) {

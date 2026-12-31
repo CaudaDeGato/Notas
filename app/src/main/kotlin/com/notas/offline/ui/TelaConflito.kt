@@ -6,7 +6,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -40,6 +39,8 @@ import com.notas.offline.syncreconcile.Bloco
 import com.notas.offline.syncreconcile.Comparacao
 import com.notas.offline.syncreconcile.Comparado
 import com.notas.offline.syncreconcile.Decisao
+import java.time.Instant
+import java.time.ZoneId
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -106,7 +107,7 @@ private fun Versao(letra: String, caminho: CaminhoWiki, versao: Comparado.Versao
                 val partes = listOfNotNull(
                     versao.tamanho.takeIf { it > 0 }?.let { Formatter.formatShortFileSize(contexto, it) },
                     versao.modificadoEmMs.takeIf { it > 0 }?.let {
-                        DateUtils.formatDateTime(contexto, it, DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR)
+                        Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault()).format(QUANDO)
                     },
                 )
                 Text(partes.joinToString(", "), style = MaterialTheme.typography.bodySmall)

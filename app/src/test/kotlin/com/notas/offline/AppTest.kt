@@ -129,6 +129,78 @@ class AppTest {
         tela.onNodeWithContentDescription(descricao).performClick()
     }
 
+    /** O que a pessoa escreveu no título não pode sumir quando o Android encerra o app no meio da edição. */
+    @Test fun `titulo novo sobrevive ao rascunho recuperado`() {
+        for (comTexto in listOf(false, true)) {
+            File(wiki, "notas").mkdirs()
+            val arquivo = File(wiki, "notas/horta.md").apply { writeText("---\nid: itm_horta1\ntitulo: Horta\n---\nPlantar em março") }
+            abrirApp().use {
+                esperar("Horta")
+                tela.onNodeWithText("Horta").performClick()
+                tocar("Editar")
+                esperar("Salvar")
+                campo(0).performTextReplacement("Horta nova")
+                if (comTexto) campo(1).performTextReplacement("Plantar em abril")
+                tela.waitForIdle()
+            }
+            tela.waitUntil(10_000) { File(contexto.filesDir, "rascunho.json").exists() }
+            ActivityScenario.launch(PrincipalActivity::class.java).use {
+                esperar("Salvar")
+                tela.onNodeWithText("Salvar").performClick()
+                esperarNoArquivo("notas/horta.md", "titulo: Horta nova")
+                assertTrue(arquivo.readText().endsWith(if (comTexto) "Plantar em abril" else "Plantar em março"))
+                tela.waitUntil(10_000) { !File(contexto.filesDir, "rascunho.json").exists() }
+            }
+        }
+    }
+
+    @Test fun `titulo ao abrir o que foi compartilhado, fixar na entrada e menu da lixeira`() {
+        fun nota(caminho: String, id: String, titulo: String, minuto: Int) = File(wiki, caminho).apply {
+            parentFile!!.mkdirs()
+            writeText("---\nid: $id\ntitulo: $titulo\n---\nTexto de $titulo")
+            setLastModified(1_700_000_000_000 + minuto * 60_000)
+        }
+        nota("caixa-de-entrada/pao--2026-12-31.md", "itm_pao1", "Pão caseiro", 1)
+        nota("caixa-de-entrada/cola.md", "itm_cola1", "Cola branca", 5)
+        nota("lixeira/velha.md", "itm_velha1", "Conta antiga", 2)
+        abrirApp(naWiki = false).use { cenario ->
+            fun titulos() = mutableListOf<String>().also { lista -> cenario.onActivity { a -> modelo(a).estado.value.entrada.mapTo(lista) { it.titulo } } }.toList()
+            esperar("Cola branca")
+            assertEquals(listOf("Cola branca", "Pão caseiro"), titulos())
+            cenario.onActivity { modelo(it).abrirCaminho("caixa-de-entrada/pao--2026-12-31.md") }
+            tocar("Mais opções")
+            cenario.onActivity { assertEquals("Pão caseiro", modelo(it).estado.value.aberta!!.titulo) }
+            tela.onNodeWithText("Ver ligações").assertExists()
+            tela.onNodeWithText("Fixar no topo").performClick()
+            tela.waitUntil(10_000) { titulos() == listOf("Pão caseiro", "Cola branca") }
+            cenario.onActivity { modelo(it).fechar(); modelo(it).abrirLixeira() }
+            esperar("Conta antiga")
+            tela.onNodeWithText("Ver").performClick()
+            tocar("Mais opções")
+            esperar("Compartilhar como texto")
+            tela.onNodeWithText("Ver ligações").assertDoesNotExist()
+        }
+    }
+
+    @Test fun `avisos dizem de quantas notas falam`() {
+        File(wiki, "caixa-de-entrada").mkdirs()
+        for (i in 1..3) File(wiki, "caixa-de-entrada/n$i.md").writeText("---\nid: itm_n$i\ntitulo: Nota $i\n---\ntexto")
+        abrirApp(naWiki = false).use { cenario ->
+            esperar("Nota 1")
+            fun aviso(esperado: String, acao: (com.notas.offline.WikiViewModel) -> Unit) {
+                cenario.onActivity { acao(modelo(it)) }
+                var visto: String? = null
+                tela.waitUntil(10_000) { cenario.onActivity { visto = modelo(it).estado.value.mensagem }; visto == esperado }
+            }
+            fun marcar(m: com.notas.offline.WikiViewModel, n: Int) = m.estado.value.entrada.take(n).forEach { m.marcar(it.caminho) }
+            aviso("3 notas receberam #casa.") { marcar(it, 3); it.marcarSelecao(listOf("casa")) }
+            tela.waitUntil(10_000) { (1..3).all { "casa" in File(wiki, "caixa-de-entrada/n$it.md").readText() } }
+            aviso("1 nota foi para a lixeira.") { marcar(it, 1); it.selecaoParaLixeira() }
+            tela.waitUntil(10_000) { var n = 0; cenario.onActivity { n = modelo(it).estado.value.entrada.size }; n == 2 }
+            aviso("2 notas saíram da caixa de entrada.") { marcar(it, 2); it.tirarSelecaoDaEntrada() }
+        }
+    }
+
     @Test fun `criar, reler, editar e proteger de edicao externa`() {
         File(wiki, "notas").mkdir()
         File(wiki, "notas/compras.md").writeText("""
@@ -430,7 +502,7 @@ class AppTest {
             esperar("Porta")
             foto("90-chips")
             val area = contexto.getSystemService(android.content.ClipboardManager::class.java)
-            for ((codigo, aviso) in listOf("#2D9E44" to "Código hexadecimal copiado", "rgb(26, 115, 233)" to "Código RGB copiado", "hsl(17, 87%, 52%)" to "Código HSL copiado", "cmyk(0%, 76%, 68%, 14%)" to "Código CMYK copiado")) {
+            for ((codigo, aviso) in listOf("#2D9E44" to "Código hexadecimal copiado.", "rgb(26, 115, 233)" to "Código RGB copiado.", "hsl(17, 87%, 52%)" to "Código HSL copiado.", "cmyk(0%, 76%, 68%, 14%)" to "Código CMYK copiado.")) {
                 tocar("Cor $codigo")
                 assertEquals(codigo, area.primaryClip!!.getItemAt(0).text.toString())
                 it.onActivity { a -> assertEquals(aviso, modelo(a).estado.value.mensagem) }
@@ -458,7 +530,7 @@ class AppTest {
             tela.onNodeWithText("⚠ Sumiu").assertExists()
             tela.onNodeWithText("Senha do Wi-Fi").performClick()
             assertEquals("casa2026", contexto.getSystemService(android.content.ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString())
-            it.onActivity { a -> assertEquals("Texto copiado", modelo(a).estado.value.mensagem) }
+            it.onActivity { a -> assertEquals("Texto copiado.", modelo(a).estado.value.mensagem) }
             tela.onNodeWithText("Abrir o site").performClick()
             it.onActivity { a -> assertEquals("https://exemplo.com", org.robolectric.Shadows.shadowOf(a).nextStartedActivity.dataString) }
             tela.onNodeWithText("Ver a receita").performClick()
@@ -1117,11 +1189,11 @@ class AppTest {
             tela.onNodeWithText("Sair da cozinha").performClick()
 
             tocar("Mais opções")
-            tela.onNodeWithText("Tirar da Entrada").performClick()
+            tela.onNodeWithText("Tirar da caixa de entrada").performClick()
             // Sem arquivos, a nota não ganha pasta.
             tela.waitUntil(10_000) { File(wiki, "notas").listFiles()!!.singleOrNull()?.extension == "md" }
             assertEquals(0, File(wiki, "itens").list()!!.size)
-            esperar("Saiu da Entrada")
+            esperar("saiu da caixa de entrada")
             tocar("Editar")
             campo(0).performTextReplacement("Bolo de milho")
             tela.onNodeWithText("Salvar").performClick()
@@ -1276,7 +1348,7 @@ class AppTest {
             esperar("Página 9")
             foto("28-cartoes")
             tela.onNodeWithText("⚠ Bolo antigo").performClick()
-            esperar("Ele está na lixeira")
+            esperar("Ela está na lixeira")
             foto("29-localizar")
             tela.onNodeWithText("Trazer de volta").performClick()
             tela.waitUntil(10_000) { File(wiki, "notas/bolo.md").exists() }
@@ -1364,11 +1436,11 @@ class AppTest {
             assertTrue("\"titulo\": \"Serra circular\"" in File(wiki, "caixa-de-entrada/serra/meta.json").readText())
             tocar("Mais opções")
             foto("50-menu-da-nota")
-            tela.onNodeWithText("Tirar da Entrada").performClick()
-            esperar("Saiu da Entrada")
+            tela.onNodeWithText("Tirar da caixa de entrada").performClick()
+            esperar("saiu da caixa de entrada")
             assertTrue(File(wiki, "itens/serra/guia.pdf").exists())
             tocar("Mais opções")
-            tela.onNodeWithText("Tirar da Entrada").assertDoesNotExist()
+            tela.onNodeWithText("Tirar da caixa de entrada").assertDoesNotExist()
         }
     }
 
@@ -1405,7 +1477,7 @@ class AppTest {
             tela.onNodeWithText("Antiga").performClick()
             esperar("2 marcadas")
             tocar("Mais opções")
-            tela.onNodeWithText("Tirar da Entrada").performClick()
+            tela.onNodeWithText("Tirar da caixa de entrada").performClick()
             tela.waitUntil(10_000) { File(wiki, "caixa-de-entrada").list()!!.toList() == listOf("n0.md") && File(wiki, "notas").list()!!.size == 3 }
             tela.waitUntil(10_000) { tela.onAllNodes(hasText("Recente")).fetchSemanticsNodes().isEmpty() }
             tela.onNodeWithText("Antiga").performTouchInput { longClick() }
@@ -1661,7 +1733,7 @@ class AppTest {
             esperar("Depois de juntar")
             tela.onNodeWithText("Juntar").performClick()
             esperarNoArquivo("notas/a.md", "tags: [doces, festa]")
-            esperar("2 documentos")
+            esperar("2 notas")
             tela.onNodeWithText("#festa").performClick()
             esperar("Nome da tag")
             foto("39-tag")
@@ -1671,8 +1743,8 @@ class AppTest {
             // O texto exato: o aviso "com #festa junina" pode aparecer antes de a lista ser refeita.
             tela.waitUntil(10_000) { tela.onAllNodes(hasText("#festa junina")).fetchSemanticsNodes().isNotEmpty() }
             tela.onNodeWithText("#festa junina").performClick()
-            esperar("Ver 1 documento")
-            tela.onNodeWithText("Ver 1 documento").performClick()
+            esperar("Ver 1 nota")
+            tela.onNodeWithText("Ver 1 nota").performClick()
             esperar("Notas")
             esperar("Alfa")
             tela.waitUntil(10_000) { tela.onAllNodes(hasText("Beta")).fetchSemanticsNodes().isEmpty() }
@@ -1712,7 +1784,7 @@ class AppTest {
         File(wiki, "notas").mkdir()
         File(wiki, "notas/a.md").writeText("# Nota A")
         val backups = File(tmp.root, "Backups").apply { mkdir() }
-        java.util.zip.ZipOutputStream(File(backups, "wiki-backup--2026-12-01.zip").outputStream()).use { zip ->
+        java.util.zip.ZipOutputStream(File(backups, "notas-backup--2026-12-01.zip").outputStream()).use { zip ->
             mapOf("notas/a.md" to "mudou", "manifesto.sha256" to "${"0".repeat(64)}  notas/a.md\n").forEach { (nome, texto) ->
                 zip.putNextEntry(java.util.zip.ZipEntry(nome)); zip.write(texto.toByteArray()); zip.closeEntry()
             }
@@ -1721,12 +1793,12 @@ class AppTest {
             esperar("Nota A")
             cenario.onActivity { modelo(it).escolherPasta(Pasta.BACKUPS, arvore("Backups")) }
             tela.waitForIdle()
-            cenario.onActivity { modelo(it).conferirBackup(com.notas.offline.backup.ArquivoDeBackup(CaminhoWiki.de("wiki-backup--2026-12-01.zip"), java.time.LocalDate.now(), 1)) }
+            cenario.onActivity { modelo(it).conferirBackup(com.notas.offline.backup.ArquivoDeBackup(CaminhoWiki.de("notas-backup--2026-12-01.zip"), java.time.LocalDate.now(), 1)) }
             esperar("Este backup tem arquivos alterados")
             tela.onNodeWithText("Cancelar").performClick()
             aba("Pendências")
             esperar("Não conferem: notas/a.md")
-            esperar("1 documento sem ligações")
+            esperar("1 nota sem ligações")
             foto("30-pendencias")
             val registro = File(wiki, "_sistema/logs").listFiles()!!.single().readText()
             assertTrue(registro, "\"tipo_conflito\":\"manifesto\"" in registro && "\"estado\":\"pendente\"" in registro)
@@ -1749,7 +1821,7 @@ class AppTest {
             tela.onNodeWithText("Fazer backup agora").performClick()
             esperar("Conferir e restaurar")
             foto("18-backup")
-            assertTrue(backups.list()!!.single().matches(Regex("wiki-backup--\\d{4}-\\d{2}-\\d{2}\\.zip")))
+            assertTrue(backups.list()!!.single().matches(Regex("notas-backup--\\d{4}-\\d{2}-\\d{2}\\.zip")))
             File(wiki, "notas/a.md").writeText("# Nota A\nestraguei")
             // O aviso de backup pronto cobre o fim da lista até ela ser rolada.
             tela.onRoot().performTouchInput { swipeUp(startY = centerY, endY = top) }
@@ -2156,7 +2228,7 @@ class AppTest {
             esperar("Ideia solta")
             aba("Notas")
             esperar("Reforma da sala")
-            tela.onNode(hasText("Fora da entrada")).assertIsSelected()
+            tela.onNode(hasText("Fora da caixa de entrada")).assertIsSelected()
             tela.onNodeWithText("Ideia solta").assertDoesNotExist()
             foto("150-notas")
             campo(0).performTextInput("tinta")
@@ -2168,7 +2240,7 @@ class AppTest {
             tela.onNodeWithText("Tudo").performClick()
             esperar("Ideia solta")
             // Uma pasta escrita na busca vale mais do que o filtro com que a aba começa.
-            tela.onNodeWithText("Fora da entrada").performClick()
+            tela.onNodeWithText("Fora da caixa de entrada").performClick()
             campo(0).performTextReplacement("pasta:caixa-de-entrada")
             esperar("Ideia solta")
             for (nome in NomeDoApp.entries) {

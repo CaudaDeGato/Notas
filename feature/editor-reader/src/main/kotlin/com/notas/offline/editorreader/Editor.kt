@@ -418,7 +418,7 @@ private fun BarraDeFormatacao(estado: EstadoEditor, habilitado: Boolean, aoAnexa
             Botao(R.drawable.ed_subtitles, "Legenda de foto", aoTocar = acao(Comandos::legenda))
             Botao(R.drawable.ed_comment, "Comentário oculto", aoTocar = acao(Comandos::comentario))
             ComNome("Nota de rodapé") { BotaoTexto(acao(Comandos::notaDeRodape), enabled = habilitado) { Text("Rodapé") } }
-            Botao(R.drawable.ed_calendar_today, "Data de hoje", aoTocar = acao { Comandos.inserir(it, LocalDate.now().toString()) })
+            Botao(R.drawable.ed_calendar_today, "Data de hoje", aoTocar = acao { Comandos.inserir(it, LocalDate.now().porExtenso()) })
             Botao(R.drawable.ed_toc, "Sumário") { abrir(Janela.SUMARIO) }
         }
     }
@@ -441,7 +441,7 @@ private fun BarraDeBusca(estado: EstadoEditor, fechar: () -> Unit) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CampoDeTexto(termo, { termo = it }, "Buscar", Modifier.weight(1f),
-                    apoio = { if (termo.isNotEmpty()) Text(if (atual >= 0) "${atual + 1} de ${achados.size}" else "${achados.size} encontrados") })
+                    apoio = { if (termo.isNotEmpty()) Text(if (atual >= 0) "${atual + 1} de ${achados.size}" else if (achados.size == 1) "1 encontrado" else "${achados.size} encontrados") })
                 BotaoDeBarra(R.drawable.ed_keyboard_arrow_up, "Anterior") { ir(-1) }
                 BotaoDeBarra(R.drawable.ed_keyboard_arrow_down, "Próximo") { ir(1) }
                 BotaoDeBarra(R.drawable.ed_close, "Fechar busca", aoTocar = fechar)
