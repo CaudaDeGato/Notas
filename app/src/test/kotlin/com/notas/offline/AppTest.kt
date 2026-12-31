@@ -1158,6 +1158,121 @@ class AppTest {
         }
     }
 
+    @Test fun `rascunho desfeito nao volta, e modelo intacto avisa`() {
+        File(pastaDasNotas, "notas").mkdirs()
+        File(pastaDasNotas, "notas/horta.md").writeText("---\nid: itm_horta1\ntitulo: Horta\n---\nPlantar em março")
+        val rascunho = File(contexto.filesDir, "rascunho.json")
+        abrirApp().use { cenario ->
+            esperar("Horta")
+            tela.onNodeWithText("Horta").performClick()
+            tocar("Editar")
+            esperar("Salvar")
+            campo(1).performTextReplacement("Plantar em abril")
+            cenario.onActivity { modelo(it).guardarRascunho() }
+            tela.waitUntil(10_000) { rascunho.exists() }
+            campo(1).performTextReplacement("Plantar em março")
+            cenario.onActivity { modelo(it).guardarRascunho() }
+            tela.waitUntil(10_000) { !rascunho.exists() }
+            tocar("Voltar")
+            tocar("Voltar")
+            novaNota("Receita")
+            tela.onNodeWithText("Salvar").performClick()
+            esperar("Você não escreveu nada")
+            assertTrue(File(pastaDasNotas, "caixa-de-entrada").list().orEmpty().isEmpty())
+        }
+    }
+
+    @Test fun `links e fotos respondem na previa e na versao antiga`() {
+        File(pastaDasNotas, "notas").mkdirs()
+        File(pastaDasNotas, "notas/x.png").outputStream().use { Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888).apply { eraseColor(-0x10000) }.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        File(pastaDasNotas, "notas/horta.md").writeText("---\nid: itm_horta1\ntitulo: Horta\n---\n[[itm_vaso1|O vaso]]\n\n[[itm_nada1|Sumiu]]\n\n![foto](x.png)\n\num")
+        File(pastaDasNotas, "notas/vaso.md").writeText("---\nid: itm_vaso1\ntitulo: Vaso de barro\n---\nredondo")
+        abrirApp().use { cenario ->
+            esperar("Horta")
+            tela.onNodeWithText("Horta").performClick()
+            tocar("Editar")
+            esperar("Salvar")
+            campo(1).performTextReplacement("[[itm_vaso1|O vaso]]\n\n[[itm_nada1|Sumiu]]\n\n![foto](x.png)\n\ndois")
+            tocar("Prévia")
+            esperar("O vaso")
+            tela.onNodeWithText("O vaso").performClick()
+            esperar("salve a nota antes")
+            tocar("foto")
+            esperar("Imagem x.png", descricao = true)
+            tocar("Voltar")
+            // A edição continua como estava, com o que foi escrito.
+            esperar("Salvar")
+            cenario.onActivity { assertTrue(modelo(it).estado.value.aberta!!.editor!!.texto.endsWith("dois")) }
+            tela.onNodeWithText("Salvar").performClick()
+            esperar("Editar", descricao = true)
+            tela.waitUntil(10_000) { File(pastaDasNotas, "_sistema/versoes/itm_horta1").list().orEmpty().size == 1 }
+            cenario.onActivity { modelo(it).abrirVersoes() }
+            esperar("O app guarda como")
+            tela.onNodeWithText("Ver").performClick()
+            esperar("Como era")
+            tocar("foto")
+            esperar("Imagem x.png", descricao = true)
+            tocar("Voltar")
+            esperar("Como era")
+            tela.onNodeWithText("⚠ Sumiu").performClick()
+            esperar("não existe mais")
+            tela.onNodeWithText("O vaso").performClick()
+            esperar("redondo")
+            cenario.onActivity { assertNull(modelo(it).estado.value.versoes) }
+        }
+    }
+
+    @Test fun `gerenciar modelos`() {
+        File(pastaDasNotas, "_sistema/templates").mkdirs()
+        val viagem = File(pastaDasNotas, "_sistema/templates/viagem.md").apply { writeText("---\nnome: Viagem\n---\n## Mala\n") }
+        File(pastaDasNotas, "_sistema/templates/reuniao.md").writeText("---\nnome: Reunião\n---\n## Pauta\n")
+        abrirApp().use { cenario ->
+            cenario.onActivity { modelo(it).abrirModelos() }
+            esperar("Viagem")
+            foto("170-modelos")
+            tela.onNodeWithText("Viagem").performClick()
+            esperar("Nome do modelo")
+            foto("171-modelo")
+            campo(0).performTextReplacement("Viagem curta")
+            tela.onNodeWithText("Renomear").performClick()
+            esperarNoArquivo("_sistema/templates/viagem.md", "nome: Viagem curta")
+            assertTrue(viagem.readText().endsWith("---\n## Mala\n"))
+            tela.waitUntil(10_000) { tela.onAllNodes(hasText("Viagem curta")).fetchSemanticsNodes().isNotEmpty() }
+            tela.onNodeWithText("Reunião").performClick()
+            esperar("Nome do modelo")
+            tela.onNodeWithText("Excluir").performClick()
+            tela.onNodeWithText("Excluir de vez").performClick()
+            tela.waitUntil(10_000) { !File(pastaDasNotas, "_sistema/templates/reuniao.md").exists() }
+            tela.waitUntil(10_000) { tela.onAllNodes(hasText("Reunião")).fetchSemanticsNodes().isEmpty() }
+            tocar("Fechar")
+            tocar("Adicionar")
+            esperar("Viagem curta")
+            foto("172-adicionar")
+        }
+    }
+
+    @Test fun `filtro se soma a busca, e a lixeira avisa o que ja esta nela`() {
+        File(pastaDasNotas, "lixeira").mkdirs()
+        File(pastaDasNotas, "notas").mkdirs()
+        File(pastaDasNotas, "lixeira/velha.md").writeText("---\nid: itm_velha1\ntitulo: Conta antiga\n---\nluz")
+        File(pastaDasNotas, "notas/forno.md").writeText("---\nid: itm_forno1\ntitulo: Forno\ntipo: manual\ntags: [cozinha]\ngarantia_ate: 2020-01-10\n---\nluz do forno")
+        abrirApp().use { cenario ->
+            esperar("Forno")
+            cenario.onActivity { modelo(it).verNotasComo(com.notas.offline.Visualizacao.LISTA); modelo(it).busca = "luz" }
+            esperar("Garantia vencida")
+            fun altura(texto: String) = tela.onNode(hasText(texto, substring = true) and !hasSetTextAction(), useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top
+            assertTrue(altura("Garantia vencida") < altura("#cozinha"))
+            foto("173-busca-com-filtro")
+            tocar("Filtros de busca")
+            esperar("tipo:receita")
+            tela.onNodeWithText("tipo:receita").performClick()
+            cenario.onActivity { assertEquals("luz tipo:receita", modelo(it).busca); modelo(it).busca = "pasta:lixeira" }
+            esperar("Conta antiga")
+            cenario.onActivity { modelo(it).marcar(Caminho.de("lixeira/velha.md")); modelo(it).selecaoParaLixeira() }
+            esperar("Esta nota já está na lixeira.")
+        }
+    }
+
     @Test fun `receita com porcoes, cozinha, triagem e lixeira`() {
         abrirApp().use {
             tela.waitUntil(10_000) { File(pastaDasNotas, "_sistema/indice.json").exists() }
@@ -1190,7 +1305,7 @@ class AppTest {
             tela.waitForIdle()
             val envio = org.robolectric.Shadows.shadowOf(contexto as android.app.Application).nextStartedActivity.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!
             val receita = envio.getStringExtra(Intent.EXTRA_TEXT)!!
-            assertTrue(receita, "*Bolo de fubá*\n\nRende 6 porções" in receita && "• 3 ovos" in receita)
+            assertTrue(receita, "*Bolo de fubá*\n\nRende 6 porções" in receita && "☐ 3 ovos" in receita)
             tocar("Modo cozinha")
             esperar("Sair da cozinha")
             foto("11-cozinha")
@@ -1681,6 +1796,8 @@ class AppTest {
         File(pastaDasNotas, "itens/geladeira/manual.pdf").writeBytes(byteArrayOf(2))
         File(pastaDasNotas, "notas/casa.md").writeText("---\nid: itm_casa\n---\n# Casa\n[[itm_gela|limpar#sec=limpeza]] [[itm_gela|porta#sec=porta]] [[itm_gela|uso#sec=uso]] [[itm_gela|p2#pag=2]] [[att_foto|a foto]]")
         File(pastaDasNotas, "notas/cozinha.md").writeText("---\nid: itm_cozi\ntags: [reforma]\n---\n# Cozinha\nazulejo")
+        File(pastaDasNotas, "_sistema").mkdir()
+        File(pastaDasNotas, "_sistema/cores.json").writeText("""["itm_gela azul claro"]""")
         fun ler(caminho: String) = runCatching { File(pastaDasNotas, caminho).readText() }.getOrDefault("")
         abrirApp().use { cenario ->
             esperar("Geladeira")
@@ -1702,6 +1819,8 @@ class AppTest {
             assertTrue(File(nova, "foto.png").exists())
             assertEquals("![foto](foto.png)\n\n## Porta\npano\n", com.notas.offline.indexgraph.Frontmatter.ler(File(nova, "nota.md").readText()).corpo)
             val id = Regex("\"id\": \"(itm_\\w+)\"").find(File(nova, "meta.json").readText())!!.groupValues[1]
+            // A nota nova sai com a cor da original.
+            assertTrue("$id azul claro" in ler("_sistema/cores.json"))
             assertTrue(ler("itens/geladeira/nota.md").startsWith("Texto\n\n[[$id|Limpeza]]\n\n## Uso"))
             tela.waitUntil(10_000) { "[[$id|limpar]] [[$id|porta#sec=porta]] [[itm_gela|uso#sec=uso]]" in ler("notas/casa.md") }
             assertTrue(File(pastaDasNotas, "_sistema/versoes/itm_gela").listFiles()!!.single().readText().contains("## Limpeza"))

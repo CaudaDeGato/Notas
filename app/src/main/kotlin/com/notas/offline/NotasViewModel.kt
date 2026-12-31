@@ -178,6 +178,7 @@ data class EstadoNotas(
     /** Conteúdo da tela da lixeira; nulo quando ela está fechada. */
     val telaDaLixeira: List<Documento>? = null,
     val telaDasTags: Boolean = false,
+    val telaDosModelos: Boolean = false,
     /** IDs das notas no topo das listas. */
     val fixadas: Set<String> = emptySet(),
     /** Cor própria das notas que têm uma, por ID. */
@@ -268,6 +269,8 @@ class NotasViewModel(app: Application) : AndroidViewModel(app) {
     var visualDasNotas by mutableStateOf(visualGuardada("visual_wiki"))
         private set
     private var recuperacao: Job? = null
+    /** O editor a que pertence o rascunho guardado. */
+    @Volatile private var rascunhoDe: EstadoEditor? = null
     private var naEntrada = true
 
     private val _estado = MutableStateFlow(EstadoNotas())
@@ -417,7 +420,7 @@ class NotasViewModel(app: Application) : AndroidViewModel(app) {
             when {
                 _estado.value.pastaDasNotas == null -> Unit
                 _estado.value.aberta?.editor != null -> avisar("Salve ou descarte esta nota antes de usar o atalho.")
-                else -> _estado.update { it.copy(atalho = atalho, aberta = null, arquivo = null, conflito = null, telaDaLixeira = null, versoes = null, telaDasTags = false) }
+                else -> _estado.update { it.copy(atalho = atalho, aberta = null, arquivo = null, conflito = null, telaDaLixeira = null, versoes = null, telaDasTags = false, telaDosModelos = false) }
             }
         }
     }
@@ -457,6 +460,30 @@ class NotasViewModel(app: Application) : AndroidViewModel(app) {
         _estado.value.catalogo.documentos.filter { doc -> doc.tags.any { it in de } },
         if (para == null) de.joinToString(" e ") { "#$it" }.let { Feito("ficou sem $it", "ficaram sem $it") } else Feito("ficou com #$para", "ficaram com #$para"),
     ) { acesso, documento -> acesso.itens.trocarTags(documento, de, para) }
+
+    // --- Modelos ---
+
+    fun abrirModelos() = _estado.update { it.copy(telaDosModelos = true) }
+    fun fecharModelos() = _estado.update { it.copy(telaDosModelos = false) }
+
+    /** Muda só o nome no cabeçalho; o arquivo continua no lugar. */
+    fun renomearModelo(modelo: Modelo, nome: String) = mudarModelo(modelo, "Modelo renomeado.") { acesso, caminho ->
+        val texto = acesso.ops.lerTexto(caminho)
+        val novo = Frontmatter.ler(texto).com("nome", nome).toString()
+        acesso.escrita.gravarTexto(caminho, novo, Precondicao.SemMudancaDesde(texto.toByteArray(Charsets.UTF_8).sha256()))
+    }
+
+    fun excluirModelo(modelo: Modelo) = mudarModelo(modelo, "Modelo excluído.") { acesso, caminho -> acesso.ops.excluirArquivo(caminho) }
+
+    private fun mudarModelo(modelo: Modelo, feito: String, mudar: (Acesso, Caminho) -> Unit) {
+        val acesso = acesso ?: return
+        val arquivo = modelo.arquivo ?: return
+        noDisco {
+            mudar(acesso, Estrutura.TEMPLATES / arquivo)
+            _estado.update { it.copy(modelos = lerModelos(acesso)) }
+            avisar(feito)
+        }
+    }
 
     // --- Fixar e organizar várias ---
 
@@ -522,8 +549,14 @@ class NotasViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun selecionados(): List<Documento> = _estado.value.let { e -> aVista(e).filter { it.caminho in e.selecao } }
 
-    fun selecaoParaLixeira() = emLote(selecionados().filter { it.area != Area.LIXEIRA }, Feito("foi para a lixeira", "foram para a lixeira")) { acesso, documento ->
-        acesso.itens.paraLixeira(documento.caminho)
+    fun selecaoParaLixeira() {
+        val marcados = selecionados()
+        val fora = marcados.filter { it.area != Area.LIXEIRA }
+        if (marcados.isNotEmpty() && fora.isEmpty()) {
+            desmarcarTudo()
+            return avisar(if (marcados.size == 1) "Esta nota já está na lixeira." else "Estas notas já estão na lixeira.")
+        }
+        emLote(fora, Feito("foi para a lixeira", "foram para a lixeira")) { acesso, documento -> acesso.itens.paraLixeira(documento.caminho) }
     }
 
     fun tirarSelecaoDaEntrada() = emLote(selecionados().filter { it.area == Area.CAIXA_DE_ENTRADA }, Feito("saiu da caixa de entrada", "saíram da caixa de entrada")) { acesso, documento ->
@@ -640,6 +673,26 @@ class NotasViewModel(app: Application) : AndroidViewModel(app) {
         val nota = _estado.value.catalogo.documentos.firstOrNull { it.nota == caminho }
         val recorte = RECORTE.find(endereco)?.let { LeitorLinks.encontrar("[[x${it.value}]]").singleOrNull()?.recorte }
         if (nota != null) abrir(nota, (recorte as? Recorte.Secao)?.slug) else abrirArquivo(caminho, recorte)
+    }
+
+    private fun levaANota(endereco: String) = caminhoRelativo(endereco)?.let { caminho -> _estado.value.catalogo.documentos.any { it.nota == caminho } } == true
+
+    /** Na prévia da edição, abrir outra nota perderia o que está sendo escrito. */
+    fun avisarLinkNaEdicao() = avisar("Para abrir este link, salve a nota antes.")
+
+    /** Fotos e outros arquivos abrem por cima da edição, que continua embaixo. */
+    fun abrirRelativoNaEdicao(endereco: String) = if (levaANota(endereco)) avisarLinkNaEdicao() else abrirRelativo(endereco)
+
+    /** Link de uma versão antiga: outra nota fecha a tela das versões, e um arquivo abre por cima dela. */
+    fun abrirLinkDaVersao(link: LinkInterno) {
+        if (link.id?.let(_estado.value.catalogo::abrir) == null) return avisar("O destino deste link não existe mais.")
+        abrirLink(link)
+        if (_estado.value.arquivo == null) fecharVersoes()
+    }
+
+    fun abrirRelativoDaVersao(endereco: String) {
+        if (levaANota(endereco)) fecharVersoes()
+        abrirRelativo(endereco)
     }
 
     /** Foto grande, em resolução para ampliar, ou animação. */
@@ -799,8 +852,11 @@ class NotasViewModel(app: Application) : AndroidViewModel(app) {
         val editor = nota.editor ?: return
         val acesso = acesso ?: return
         if (_estado.value.salvando) return
-        if (!nota.temMudancas) return descartar()
-        if (nota.caminho == null && editor.texto.isBlank() && editor.titulo.isBlank() && editor.detalhes == nota.detalhes) return descartar()
+        if (!nota.temMudancas || nota.caminho == null && editor.texto.isBlank() && editor.titulo.isBlank() && editor.detalhes == nota.detalhes) {
+            descartar()
+            if (nota.caminho == null) avisar("Você não escreveu nada, então a nota não foi criada.")
+            return
+        }
         _estado.update { it.copy(salvando = true) }
         noDisco(aoTerminar = { it.copy(salvando = false) }) {
             val titulo = editor.titulo.trim()
@@ -1075,6 +1131,10 @@ class NotasViewModel(app: Application) : AndroidViewModel(app) {
             gravar(acesso, nova, nova.comCorpo(Montagem.trocarLinks(texto, mudar)))
             val resto = Montagem.trocarLinks(partes.restoCom(LinkInterno(idDaNova, secao.titulo, null).paraTexto()), mudar)
             val pronta = gravar(acesso, nota, nota.comCorpo(resto))
+            _estado.value.cores[id.texto]?.let { cor ->
+                gravarCor(acesso, idDaNova.texto, cor)
+                _estado.update { it.copy(cores = it.cores + (idDaNova.texto to cor)) }
+            }
             mostrar(pronta)
             guardarVersao(acesso, nota, pronta)
             avisar("Separei. A nota nova está na caixa de entrada." + religar(acesso, listOf(documento), mudar))
@@ -1272,7 +1332,7 @@ class NotasViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun lerModelos(acesso: Acesso): List<Modelo> = acesso.ops.listar(Estrutura.TEMPLATES)
         .filter { !it.ehPasta && it.caminho.extensao == "md" }
-        .mapNotNull { try { Modelos.ler(it.caminho.nome, acesso.ops.lerTexto(it.caminho)) } catch (_: IOException) { null } }
+        .mapNotNull { try { Modelos.ler(it.caminho.nome, acesso.ops.lerTexto(it.caminho)).copy(arquivo = it.caminho.nome) } catch (_: IOException) { null } }
 
     /**
      * Lê, um por vez e sem travar o app, o texto dos originais que ainda não têm bloco em `derivados/ocr.txt`.
@@ -1344,12 +1404,19 @@ class NotasViewModel(app: Application) : AndroidViewModel(app) {
         val acesso = acesso ?: return
         val nota = _estado.value.aberta ?: return
         val editor = nota.editor ?: return
-        if (!nota.temMudancas || _estado.value.salvando) return
+        if (_estado.value.salvando) return
+        if (!nota.temMudancas) {
+            // Quem desfez tudo não quer o texto de volta. O rascunho de outra edição não é tocado.
+            if (rascunhoDe === editor) apagarRascunho()
+            return
+        }
+        rascunhoDe = editor
         val rascunho = Rascunho(acesso.pasta, nota.caminho, nota.sha256, editor.titulo, editor.texto, editor.detalhes, nota.corNova)
         Disco.escopo.launch { runCatching { rascunhos.guardar(rascunho) } }
     }
 
     private fun apagarRascunho() {
+        rascunhoDe = null
         Disco.escopo.launch { runCatching { rascunhos.apagar() } }
     }
 
@@ -1362,6 +1429,7 @@ class NotasViewModel(app: Application) : AndroidViewModel(app) {
             val nota = if (original == null) NotaAberta(null, "", Frontmatter.ler(""), null, editor, corNova = rascunho.cor)
             else lerNota(acesso, original).copy(sha256 = rascunho.sha256, editor = editor)
             if (_estado.value.aberta == null) {
+                rascunhoDe = editor
                 mostrar(nota)
                 avisar("Recuperei o texto que você ainda não tinha salvado.")
             }

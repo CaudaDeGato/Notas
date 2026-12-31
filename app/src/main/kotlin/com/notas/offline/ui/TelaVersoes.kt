@@ -1,5 +1,7 @@
 package com.notas.offline.ui
 
+import com.notas.offline.indexgraph.Catalogo
+import com.notas.offline.indexgraph.LinkInterno
 import com.notas.offline.editorreader.Camada
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,7 +42,8 @@ import java.time.format.DateTimeFormatter
 internal val QUANDO = DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm")
 
 @Composable
-fun TelaVersoes(nota: NotaAberta, versoes: List<Versao>, modelo: NotasViewModel) {
+fun TelaVersoes(nota: NotaAberta, versoes: List<Versao>, catalogo: Catalogo, modelo: NotasViewModel) {
+    val existe = remember(catalogo) { { link: LinkInterno -> link.id?.let(catalogo::abrir) != null } }
     var vendo by rememberSaveable { mutableStateOf<String?>(null) }
     var excluindo by remember { mutableStateOf<List<Versao>?>(null) }
     val aberta = versoes.firstOrNull { it.caminho.texto == vendo }
@@ -64,7 +67,7 @@ fun TelaVersoes(nota: NotaAberta, versoes: List<Versao>, modelo: NotasViewModel)
                     if (versoes.size > 1) item { BotaoTexto({ excluindo = versoes }) { Text("Excluir todas") } }
                 }
             }
-            Camada(aberta, { vendo = null }) { versao -> UmaVersao(nota, versao, modelo, { excluindo = listOf(versao) }) { vendo = null } }
+            Camada(aberta, { vendo = null }) { versao -> UmaVersao(nota, versao, existe, modelo, { excluindo = listOf(versao) }) { vendo = null } }
         }
     }
     excluindo?.let { lista ->
@@ -79,7 +82,7 @@ fun TelaVersoes(nota: NotaAberta, versoes: List<Versao>, modelo: NotasViewModel)
 }
 
 @Composable
-private fun UmaVersao(nota: NotaAberta, versao: Versao, modelo: NotasViewModel, excluir: () -> Unit, voltar: () -> Unit) {
+private fun UmaVersao(nota: NotaAberta, versao: Versao, existe: (LinkInterno) -> Boolean, modelo: NotasViewModel, excluir: () -> Unit, voltar: () -> Unit) {
     var comparando by rememberSaveable { mutableStateOf(false) }
     PainelComLista("Até ${versao.quando.format(QUANDO)}", "Fechar", voltar) {
         Escolha(listOf(false to "Como era", true to "O que mudou"), comparando) { comparando = it }
@@ -90,7 +93,7 @@ private fun UmaVersao(nota: NotaAberta, versao: Versao, modelo: NotasViewModel, 
                 items(blocos) { BlocoComparado(it, false) }
             }
         } else {
-            val acoes = remember { AcoesLeitura({ true }, {}, null, modelo::imagem, imagemPronta = modelo::imagemPronta, copiarCor = modelo::copiarCor, copiar = modelo::copiarTexto) }
+            val acoes = remember(existe) { AcoesLeitura(existe, modelo::abrirLinkDaVersao, null, modelo::imagem, modelo::abrirRelativoDaVersao, imagemPronta = modelo::imagemPronta, copiarCor = modelo::copiarCor, copiar = modelo::copiarTexto) }
             Leitura(versao.corpo, acoes, Modifier.weight(1f).fillMaxWidth(), margem = 0.dp, folga = 0.dp, nomeDaNota = versao.titulo, topo = { Text(versao.titulo, style = MaterialTheme.typography.titleLarge) })
         }
         FlowRow(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

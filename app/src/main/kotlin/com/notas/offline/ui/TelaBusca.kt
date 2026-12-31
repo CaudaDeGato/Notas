@@ -188,7 +188,7 @@ private fun CampoDeBusca(estado: EstadoNotas, modelo: NotasViewModel) = Column {
             Row(Modifier.padding(end = 4.dp)) {
                 if (busca.isNotBlank() && busca.trim() !in estado.buscas) BotaoDeBarra(R.drawable.ic_bookmark_add, "Guardar esta busca") { modelo.guardarBusca(busca) }
                 if (busca.isNotEmpty()) BotaoDeBarra(REditor.drawable.ed_close, "Limpar busca") { modelo.busca = "" }
-                else BotaoDeBarra(R.drawable.ic_filter_list, "Filtros de busca") { filtros = true }
+                BotaoDeBarra(R.drawable.ic_filter_list, "Filtros de busca") { filtros = true }
             }
         },
     )
@@ -217,7 +217,7 @@ private fun CampoDeBusca(estado: EstadoNotas, modelo: NotasViewModel) = Column {
     if (filtros) FolhaDeCaptura("Filtros de busca", { filtros = false }) {
         Column(Modifier.padding(horizontal = 16.dp), Arrangement.spacedBy(ESPACO_DA_LISTA)) {
             FILTROS.forEachIndexed { i, (filtro, explicacao) ->
-                ItemDeLista({ modelo.busca = filtro; filtros = false }, i, FILTROS.size, detalhe = { Text(explicacao) }) { Text(filtro) }
+                ItemDeLista({ modelo.busca = "${busca.trim()} $filtro".trimStart(); filtros = false }, i, FILTROS.size, detalhe = { Text(explicacao) }) { Text(filtro) }
             }
         }
     }
@@ -261,12 +261,11 @@ private fun Item(achado: Achado, propria: CorDaNota?, indice: Int, total: Int, e
                     OndeAchou(achado)
                     Text(destacar(achado), maxLines = 3, overflow = TextOverflow.Ellipsis)
                 }
-                if (detalhe.isNotEmpty()) {
-                    Separador(Modifier.padding(vertical = 4.dp))
-                    Text(detalhe)
-                }
                 val garantia = if (documento.tipo == Modelos.MANUAL.tipo) avisoDeGarantia(documento.campos["garantia_ate"]) else null
-                if (garantia?.second == true) Text(garantia.first, color = MaterialTheme.colorScheme.error)
+                val aviso = garantia?.takeIf { it.second }?.first
+                if (aviso != null || detalhe.isNotEmpty()) Separador(Modifier.padding(vertical = 4.dp))
+                if (aviso != null) Text(aviso, color = MaterialTheme.colorScheme.error)
+                if (detalhe.isNotEmpty()) Text(detalhe)
             }
         },
     ) { Text(documento.titulo, Modifier.tituloDaOrigem(origem, LocalTextStyle.current), maxLines = 2, overflow = TextOverflow.Ellipsis) }

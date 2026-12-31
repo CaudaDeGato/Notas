@@ -8,7 +8,7 @@ object NotaEmTexto {
     private val IMAGEM = Regex("!\\[[^\\]]*]\\((?:<[^>]*>|[^)]*)\\)")
     private val LINK = Regex("\\[([^\\]]+)]\\((?:<([^>]*)>|([^)\\s]*))[^)]*\\)")
     private val TITULO = Regex("(?m)^ {0,3}#{1,6}\\s+(.+?)\\s*#*\\s*$")
-    private val TAREFA = Regex("(?m)^(\\s*)[-*+] \\[[ xX]] ")
+    private val TAREFA = Regex("(?m)^(\\s*)[-*+] \\[([ xX])] ")
     private val ITEM = Regex("(?m)^(\\s*)[-*+] ")
     private val VAZIO = Regex("\\s*(?:[-*+](?: \\[[ xX]])?|\\d+[.)])\\s*")
     private val LINHA_DA_TABELA = Regex("(?m)^\\s*\\|?\\s*:?-{3,}:?\\s*(?:\\|\\s*:?-{3,}:?\\s*)+\\|?\\s*(?:\n|$)")
@@ -25,7 +25,7 @@ object NotaEmTexto {
             porcoes?.let { "Rende $it ${if (it == 1) "porção" else "porções"}" },
             campos["tempo_minutos"]?.toIntOrNull()?.takeIf { it > 0 }?.let { "Tempo: ${duracao(it)}" },
         ).joinToString("\n")
-        val limpo = BotaoDaNota.protegendo(corpo.replace("\r\n", "\n"), BotaoDaNota::porExtenso) { limpar(QuebraDeCartao.tirar(it)) }.lines().dropWhile { it.isBlank() || it.trim('*', ' ') == titulo.trim() }.joinToString("\n")
+        val limpo = BotaoDaNota.protegendo(corpo.replace("\r\n", "\n"), BotaoDaNota::porExtenso) { limpar(QuebraDeCartao.tirar(it)) }.lines().dropWhile { it.isBlank() || it.trim('*', ' ').equals(titulo.trim(), ignoreCase = true) }.joinToString("\n")
             .trimStart(' ', '\n').trimEnd() // o recuo feito com &emsp; fica
         return listOf(
             "*${titulo.trim()}*", resumo, limpo,
@@ -83,7 +83,7 @@ object NotaEmTexto {
             .replace(LINK) { m -> comEndereco(m.groupValues[1], m.groupValues[2] + m.groupValues[3]) }
             .replace(NEGRITO, "*$1*")
             .replace(TITULO) { "*${it.groupValues[1].trim('*')}*" }
-            .replace(TAREFA, "$1• ").replace(ITEM, "$1• ")
+            .replace(TAREFA) { "${it.groupValues[1]}${if (it.groupValues[2] == " ") "☐" else "☑"} " }.replace(ITEM, "$1• ")
             .replace(Regex("\n{3,}"), "\n\n").let(::comSimbolos)
     }
 

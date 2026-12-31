@@ -270,7 +270,8 @@ fun TelaNota(nota: NotaAberta, estado: EstadoNotas, modelo: NotasViewModel, capt
                         val acoes = remember(escrito, existe) {
                             AcoesLeitura(
                                 existe = existe,
-                                abrirLink = {}, // sair da nota aqui perderia o que está sendo escrito
+                                abrirLink = { modelo.avisarLinkNaEdicao() },
+                                abrirArquivo = modelo::abrirRelativoNaEdicao,
                                 alternarTarefa = { linha -> escrito.aplicar { e -> Comandos.alternarTarefa(e.texto, linha)?.let { e.copy(texto = it) } ?: e } },
                                 imagem = modelo::imagem, imagemPronta = modelo::imagemPronta, copiarCor = modelo::copiarCor, copiar = modelo::copiarTexto,
                                 detalheDoLink = { detalheDoLink(it, estado) },

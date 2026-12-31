@@ -189,9 +189,10 @@ fun App(modelo: NotasViewModel, pedidoDeBackup: Int = 0) = CompositionLocalProvi
                     aba = Aba.NOTAS
                 }
             })
+            if (estado.telaDosModelos) add(Tela("modelos", 0, modelo::fecharModelos) { TelaModelos(estado.modelos, modelo) })
             estado.telaDaLixeira?.let { lixeira -> add(Tela("lixeira", 1, modelo::fecharLixeira) { TelaLixeira(lixeira, modelo) }) }
             if (aberta != null) add(Tela("nota ${estado.visita}", 2, modelo::fechar, aberta.caminho?.texto) { TelaNota(aberta, estado, modelo, capturador) })
-            if (aberta != null) estado.versoes?.let { versoes -> add(Tela("versões", 3, modelo::fecharVersoes) { ComPaineisDaNota(estado.corDe(aberta)) { TelaVersoes(aberta, versoes, modelo) } }) }
+            if (aberta != null) estado.versoes?.let { versoes -> add(Tela("versões", 3, modelo::fecharVersoes) { ComPaineisDaNota(estado.corDe(aberta)) { TelaVersoes(aberta, versoes, estado.catalogo, modelo) } }) }
             estado.arquivo?.let { arquivo ->
                 val foto = chaveDoArquivo(arquivo.caminho).takeIf { arquivo.tipo == TipoDeArquivo.IMAGEM }
                 add(Tela("arquivo ${arquivo.caminho} ${arquivo.recorte}", 4, modelo::fecharArquivo, foto) { ComPaineisDaNota(aberta?.let(estado::corDe)) { TelaArquivo(arquivo, modelo) } })
@@ -205,7 +206,7 @@ fun App(modelo: NotasViewModel, pedidoDeBackup: Int = 0) = CompositionLocalProvi
         // Embaixo, para não cobrir Voltar e Salvar, mas acima da barra das abas e da barra de formatação.
         val folga = when {
             estado.conflito != null || estado.arquivo != null || estado.pastaDasNotas == null -> 0.dp
-            aberta == null && estado.telaDaLixeira == null && !estado.telaDasTags -> 80.dp
+            aberta == null && estado.telaDaLixeira == null && !estado.telaDasTags && !estado.telaDosModelos -> 80.dp
             aberta == null -> 0.dp
             aberta.editor != null -> 56.dp
             estado.versoes != null -> 72.dp
@@ -218,7 +219,8 @@ fun App(modelo: NotasViewModel, pedidoDeBackup: Int = 0) = CompositionLocalProvi
     if (adicionando) FolhaDeCaptura("Adicionar", { adicionando = false }) {
         val nova = { molde: Modelo? -> adicionando = false; modelo.novaNota(molde) }
         ListaDeOpcoes(listOf(Opcao(R.drawable.ic_note_add, "Nova nota") { nova(null) }) + (Modelos.EMBUTIDOS + estado.modelos).map { molde ->
-            Opcao(if (molde == Modelos.RECEITA) R.drawable.ic_soup_kitchen else R.drawable.ic_note_add, molde.nome) { nova(molde) }
+            val icone = when (molde) { Modelos.RECEITA -> R.drawable.ic_soup_kitchen; Modelos.MANUAL -> R.drawable.ic_menu_book; else -> REditor.drawable.ed_description }
+            Opcao(icone, molde.nome) { nova(molde) }
         })
         OpcoesDeArquivo(capturador) { adicionando = false }
     }
@@ -251,7 +253,7 @@ fun FolhaDeCaptura(titulo: String, fechar: () -> Unit, opcoes: @Composable () ->
 @Composable
 fun OpcoesDeArquivo(capturador: Capturador, fechar: () -> Unit) = ListaDeOpcoes(listOf(
     Opcao(R.drawable.ic_photo_camera, "Tirar foto") { fechar(); capturador.foto() },
-    Opcao(R.drawable.ic_photo_camera, "Tirar várias fotos", "Volte da câmera para terminar") { fechar(); capturador.fotosSeguidas() },
+    Opcao(R.drawable.ic_burst_mode, "Tirar várias fotos", "Volte da câmera para terminar") { fechar(); capturador.fotosSeguidas() },
     Opcao(R.drawable.ic_document_scanner, "Digitalizar documento") { fechar(); capturador.digitalizar() },
     Opcao(REditor.drawable.ed_attach_file, "Escolher imagem ou arquivo") { fechar(); capturador.arquivos() },
     Opcao(REditor.drawable.ed_content_copy, "Colar imagem copiada") { fechar(); capturador.colar() },
@@ -428,6 +430,7 @@ private fun TelaPrincipal(
                             item {
                                 Secao("Organizar", listOf(
                                     Opcao(R.drawable.ic_label, "Gerenciar tags", "Veja todas, renomeie e junte as repetidas", modelo::abrirTags),
+                                    Opcao(REditor.drawable.ed_description, "Gerenciar modelos", "Renomeie ou exclua os que você salvou", modelo::abrirModelos),
                                     Opcao(R.drawable.ic_delete, "Abrir a lixeira", "Veja o que está nela e traga de volta o que precisar", modelo::abrirLixeira),
                                 ))
                             }

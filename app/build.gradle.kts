@@ -12,8 +12,8 @@ android {
         applicationId = "com.notas.offline"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 36
-        versionName = "1.0.3"
+        versionCode = 37
+        versionName = "1.0.4"
     }
     // O APK entregue: só arm64, que é o do Galaxy S25 FE, sem o código das bibliotecas que o app não usa.
     // Aqui ele sai com a chave de depuração da máquina. O workflow o assina de novo com a chave do app, que fica nos segredos do GitHub.

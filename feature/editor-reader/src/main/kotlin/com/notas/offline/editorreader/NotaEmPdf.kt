@@ -99,7 +99,7 @@ class NotaEmPdf(private val folhas: Folhas, private val imagem: (String) -> Bitm
             if (resumo.isNotEmpty()) paragrafo(resumo.joinToString("\n"), 10f, MARGEM, cor = CINZA, depois = 14f)
             documento.blocos.forEachIndexed { i, bloco ->
                 // O título repetido no começo do texto sairia duas vezes.
-                if (i > 0 || bloco !is Heading || textoPuro(bloco, links).trim() != titulo.trim()) bloco(bloco, MARGEM)
+                if (i > 0 || bloco !is Heading || !textoPuro(bloco, links).trim().equals(titulo.trim(), ignoreCase = true)) bloco(bloco, MARGEM)
             }
             fecharPagina()
             folhas.gravar(saida)

@@ -31,8 +31,8 @@ class NotaEmTextoTest {
             Tempo: 1 h 15 min
 
             *Ingredientes*
-            • 2 *ovos*
-            • leite, ver Leite caseiro
+            ☐ 2 *ovos*
+            ☑ leite, ver Leite caseiro
 
             *Preparo*
             1. Asse. Dica em site (https://exemplo.com/x) e manual
@@ -43,6 +43,7 @@ class NotaEmTextoTest {
             """.trimIndent(),
             NotaEmTexto.montar("Bolo de fubá", corpo, mapOf("tempo_minutos" to "75", "porcoes" to "4", "origem_url" to "https://exemplo.com/bolo"), listOf("doce", "festa"), 8),
         )
+        assertEquals("*Bolo*\n\nFarinha", NotaEmTexto.montar("Bolo", "# bolo\n\nFarinha", emptyMap(), emptyList(), null))
         assertEquals("*Chá*\n\nágua", NotaEmTexto.montar("Chá", "água", emptyMap(), emptyList(), null))
     }
 

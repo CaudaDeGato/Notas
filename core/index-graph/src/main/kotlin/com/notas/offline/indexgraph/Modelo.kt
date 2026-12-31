@@ -4,8 +4,11 @@ enum class TipoCampo { TEXTO, NUMERO, DATA, ENDERECO }
 
 data class CampoDoModelo(val chave: String, val nome: String, val tipo: TipoCampo = TipoCampo.TEXTO)
 
-/** Esqueleto de nota (seção 6). [tipo] vai para os metadados; [corpo] é só um ponto de partida em Markdown. */
-data class Modelo(val tipo: String?, val nome: String, val corpo: String, val campos: List<CampoDoModelo> = emptyList())
+/**
+ * Esqueleto de nota (seção 6). [tipo] vai para os metadados; [corpo] é só um ponto de partida em Markdown.
+ * [arquivo] é o nome em `_sistema/templates/`, nulo nos que vêm com o app.
+ */
+data class Modelo(val tipo: String?, val nome: String, val corpo: String, val campos: List<CampoDoModelo> = emptyList(), val arquivo: String? = null)
 
 object Modelos {
     val RECEITA = Modelo(
