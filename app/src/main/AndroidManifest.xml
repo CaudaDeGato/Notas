@@ -17,7 +17,7 @@
         android:icon="@mipmap/ic_launcher"
         android:label="@string/nome_app"
         android:supportsRtl="true"
-        android:theme="@style/Tema.WikiLocal">
+        android:theme="@style/Tema.Notas">
         <!-- `uiMode`: trocar de tema não recria a tela, o que a faria piscar e reler a wiki. O Compose troca as cores. -->
         <activity
             android:name=".PrincipalActivity"
@@ -31,7 +31,7 @@
             android:excludeFromRecents="true"
             android:exported="true"
             android:taskAffinity=""
-            android:theme="@style/Tema.WikiLocal.Compartilhar"
+            android:theme="@style/Tema.Notas.Compartilhar"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />

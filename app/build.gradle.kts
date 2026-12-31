@@ -4,16 +4,16 @@ plugins {
 }
 
 android {
-    namespace = "com.experimentoslcs.wikilocal"
+    namespace = "com.notas.offline"
     compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = libs.versions.compileSdkMinor.get().toInt() } }
 
     defaultConfig {
-        // Diferente do namespace, que é só o pacote do código. Também escrito em res/xml/atalhos.xml. Não mude: para o Android seria outro app.
+        // Também escrito em res/xml/atalhos.xml. Não mude: para o Android seria outro app.
         applicationId = "com.notas.offline"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 33
-        versionName = "1.0.0"
+        versionCode = 34
+        versionName = "1.0.1"
     }
     // O APK entregue: só arm64, que é o do Galaxy S25 FE, sem o código das bibliotecas que o app não usa.
     // Aqui ele sai com a chave de depuração da máquina. O workflow o assina de novo com a chave do app, que fica nos segredos do GitHub.
@@ -40,12 +40,12 @@ abstract class IconesNoManifesto : DefaultTask() {
     @TaskAction fun escrever() {
         fun icone(classe: String, imagem: String, nome: String) = """
         <activity-alias
-            android:name="com.experimentoslcs.wikilocal.$classe"
+            android:name="com.notas.offline.$classe"
             android:enabled="${classe == "MainActivity"}"
             android:exported="true"
             android:icon="@mipmap/$imagem"
             android:label="$nome"
-            android:targetActivity="com.experimentoslcs.wikilocal.PrincipalActivity">
+            android:targetActivity="com.notas.offline.PrincipalActivity">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -54,7 +54,7 @@ abstract class IconesNoManifesto : DefaultTask() {
         </activity-alias>"""
         val todos = cores.get().flatMap { cor ->
             nomes.get().map { (chave, nome) ->
-                // Este nome não pode mudar: é o da tela até a 0.17.0, para o qual os ícones já postos na tela inicial apontam.
+                // Estes nomes, com o pacote, não podem mudar: os ícones já postos na tela inicial apontam para eles.
                 val classe = if (cor == "Azul" && chave.isEmpty()) "MainActivity" else "Icone$cor$chave"
                 icone(classe, if (cor == "Azul") "ic_launcher" else "ic_launcher_${cor.lowercase()}", nome)
             }

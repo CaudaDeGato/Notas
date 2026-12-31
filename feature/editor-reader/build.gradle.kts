@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.experimentoslcs.wikilocal.editorreader"
+    namespace = "com.notas.offline.editorreader"
     compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = libs.versions.compileSdkMinor.get().toInt() } }
     defaultConfig { minSdk = libs.versions.minSdk.get().toInt() }
     buildFeatures { compose = true }

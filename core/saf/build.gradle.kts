@@ -3,7 +3,7 @@ plugins {
 }
 
 android {
-    namespace = "com.experimentoslcs.wikilocal.saf"
+    namespace = "com.notas.offline.saf"
     compileSdk { version = release(libs.versions.compileSdk.get().toInt()) { minorApiLevel = libs.versions.compileSdkMinor.get().toInt() } }
     defaultConfig { minSdk = libs.versions.minSdk.get().toInt() }
 }

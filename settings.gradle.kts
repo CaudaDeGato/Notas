@@ -13,5 +13,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "wiki-local"
+rootProject.name = "notas"
 include(":app", ":feature:backup", ":feature:capture-ocr", ":core:arquivos", ":core:index-graph", ":core:saf", ":core:sync-reconcile", ":feature:editor-reader")

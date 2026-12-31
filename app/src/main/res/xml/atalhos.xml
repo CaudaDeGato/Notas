@@ -8,10 +8,10 @@
         android:shortcutShortLabel="@string/atalho_nota">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetClass="com.experimentoslcs.wikilocal.PrincipalActivity"
+            android:targetClass="com.notas.offline.PrincipalActivity"
             android:targetPackage="com.notas.offline">
             <extra
-                android:name="com.experimentoslcs.wikilocal.ATALHO"
+                android:name="com.notas.offline.ATALHO"
                 android:value="nota" />
         </intent>
     </shortcut>
@@ -22,10 +22,10 @@
         android:shortcutShortLabel="@string/atalho_foto">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetClass="com.experimentoslcs.wikilocal.PrincipalActivity"
+            android:targetClass="com.notas.offline.PrincipalActivity"
             android:targetPackage="com.notas.offline">
             <extra
-                android:name="com.experimentoslcs.wikilocal.ATALHO"
+                android:name="com.notas.offline.ATALHO"
                 android:value="foto" />
         </intent>
     </shortcut>
@@ -36,10 +36,10 @@
         android:shortcutShortLabel="@string/atalho_busca">
         <intent
             android:action="android.intent.action.VIEW"
-            android:targetClass="com.experimentoslcs.wikilocal.PrincipalActivity"
+            android:targetClass="com.notas.offline.PrincipalActivity"
             android:targetPackage="com.notas.offline">
             <extra
-                android:name="com.experimentoslcs.wikilocal.ATALHO"
+                android:name="com.notas.offline.ATALHO"
                 android:value="busca" />
         </intent>
     </shortcut>

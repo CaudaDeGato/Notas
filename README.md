@@ -1,4 +1,4 @@
-# Wiki Local
+# Notas
 
 App Android de wiki pessoal, *local-first*: os arquivos ficam em uma pasta escolhida por você e continuam
 legíveis sem o app. A especificação completa está em [docs/especificacao-mestre.md](docs/especificacao-mestre.md).
@@ -26,14 +26,14 @@ Requer JDK 21 e o Android SDK 37.1.
 ## Versões
 
 Quando a main recebe um `versionName` novo, o GitHub roda os testes, gera o APK e o publica em
-[Releases](https://github.com/CaudaDeGato/wiki-local/releases). Suba também o `versionCode`.
+[Releases](https://github.com/CaudaDeGato/notas/releases). Suba também o `versionCode`.
 
 A chave que assina o APK não fica no repositório. O workflow a lê de dois segredos do GitHub Actions: `KEYSTORE_B64`, só a chave
 privada (PKCS#8 cifrado com senha) em Base64, e `KEYSTORE_SENHA`, a senha dela. O certificado público dessa chave é `app/assinatura.pem`.
 Um APK compilado em outra máquina sai com a chave de depuração dela e não instala por cima do publicado.
 
-Desde a 1.0.0 o identificador do app é `com.notas.offline`. Até a 0.22.2 era `com.experimentoslcs.wikilocal`, que continua a ser o pacote do código
-(`namespace`). Para o Android são dois apps: a 1.0.0 não atualiza o antigo, e por isso não leva a prova da troca de chave feita na 0.20.x.
+Desde a 1.0.0 o identificador do app é `com.notas.offline`. As versões 0.x tinham outro, e para o Android são outro app: não
+atualizam para a 1.0.0. O pacote do código tem o mesmo nome desde a 1.0.1.
 
 ## Decisões além da especificação
 

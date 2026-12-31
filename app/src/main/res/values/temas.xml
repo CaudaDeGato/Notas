@@ -1,11 +1,11 @@
 <resources>
-    <style name="Tema.WikiLocal" parent="android:Theme.DeviceDefault.DayNight">
+    <style name="Tema.Notas" parent="android:Theme.DeviceDefault.DayNight">
         <item name="android:windowActionBar">false</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowBackground">@color/fundo_da_janela</item>
         <item name="android:windowSplashScreenBackground">@color/fundo_da_janela</item>
     </style>
-    <style name="Tema.WikiLocal.Compartilhar">
+    <style name="Tema.Notas.Compartilhar">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
         <item name="android:backgroundDimEnabled">false</item>

@@ -1,4 +1,4 @@
-# Especificação Mestre — Wiki Local (App Completo)
+# Especificação Mestre — Notas (App Completo)
 
 > Documento consolidado de arquitetura, produto, contratos de arquivo e design do aplicativo completo para Android (foco no **Galaxy S25 FE**), sem restrições de MVP.
 
@@ -6,9 +6,8 @@
 
 ## 1. Visão Geral e Princípios Fundamentais
 
-* **Nome do app:** Wiki Local
-* **Application ID:** `com.notas.offline` (até a 0.22.2, `com.experimentoslcs.wikilocal`)
-* **Namespace:** `com.experimentoslcs.wikilocal`
+* **Nome do app:** Notas
+* **Application ID / Namespace:** `com.notas.offline`
 * **Plataforma e stack:** Android nativo (**Kotlin + Jetpack Compose**), projetado para o **Galaxy S25 FE** (com suporte natural a tela dividida e modo DeX).
 * **Sistema de Design:** **Material Design 3 Expressive** (movimento fluido, formas orgânicas/dinâmicas, barra inferior flutuante, grupos de botões expressivos, tipografia com hierarquia forte e cores semânticas para estados de integridade).
 * **Arquitetura *local-first*:** Acesso direto à pasta escolhida pelo usuário via **Storage Access Framework (SAF)**, sem servidor próprio e sem aprisionamento de dados.
