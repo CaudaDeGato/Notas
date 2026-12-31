@@ -136,7 +136,8 @@ instala por cima do publicado.
   e outro, mesmo com larguras diferentes. A área de toque tem 48 dp de altura, e na largura vai até a metade do vão de cada lado.
 * **Campos de texto**: use `CampoDeTexto`, que é o campo cheio e arredondado do Expressive.
 * **Rolagem com a seleção** (`Rolagem.kt`): na edição, o campo tem o tamanho do que se vê e o texto rola dentro dele, para a seleção continuar com o
-  dedo parado perto da borda. Na leitura, a rolagem começa um pouco antes da borda. Não volte o campo para dentro de um `verticalScroll`.
+  dedo parado perto da borda. Na leitura, a rolagem começa um pouco antes da borda. Não volte o campo para dentro de um `verticalScroll`. Com o dedo fora do
+  texto, a seleção para na última linha à vista enquanto a tela rola (`PontaDaSelecao`): o Compose apaga a alça que sai da área, e o gesto acabaria.
 * **Itens riscados**: o ajuste "Riscar itens marcados" vale para a leitura. O arquivo não muda, e o PDF não é riscado.
 * **Nota em cartão**, por decisão de projeto em 26/12/2026: na leitura o cartão acaba onde a nota acaba, com o título fora dele; na edição ele
   vai até a barra de formatação. As barras do alto e de formatação são cartões do mesmo estilo (`CartaoDeBotoes`). O texto rola por dentro do cartão, que `Leitura` desenha atrás da própria lista.

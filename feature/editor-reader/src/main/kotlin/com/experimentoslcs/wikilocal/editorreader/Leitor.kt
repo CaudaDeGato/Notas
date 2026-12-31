@@ -334,7 +334,8 @@ fun Leitura(
     val fora = if (rodape == null) Int.MAX_VALUE else documento.blocos.size + antes
     val inicios = remember(documento, antes) { listOf(0) + documento.quebras.sorted().map { it + antes } }
     val bordas = remember { BordasDaSelecao() }
-    with(densidade) { bordas.emCima = 24.dp.toPx(); bordas.embaixo = (folga + 8.dp).toPx() }
+    // A alça fica abaixo da linha que ela marca, e o dedo não passa do fim da tela.
+    with(densidade) { bordas.emCima = 24.dp.toPx(); bordas.embaixo = (folga + 40.dp).toPx() }
     CompositionLocalProvider(LocalContexto provides Contexto(documento.links, acoes), LocalBringIntoViewSpec provides bordas) {
         SelectionContainer(modifier.esperarODedoAndar(bordas)) {
             LazyColumn(

@@ -16,6 +16,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.abs
@@ -45,13 +46,74 @@ internal fun pontaMovida(antes: TextRange, agora: TextRange, tamanho: Int): Int?
 }
 
 /**
+ * A ponta da seleção que o dedo levou para fora do que se vê, por exemplo para cima de uma barra. O Compose some com a alça que
+ * sai da área do texto, e o gesto acaba com ela. Por isso a seleção para na última linha à vista, e [SeguirSelecao] rola até [querida].
+ */
+internal class PontaDaSelecao(private val rolagem: ScrollState, private val recuo: Float, private val medido: () -> TextLayoutResult?) {
+    /** Onde o dedo está no texto, se for fora do que se vê. */
+    var querida: Int? = null
+        private set
+    var abaixo = false
+        private set
+    private var inicio = false
+
+    /** O que mostrar no lugar de [novo]. */
+    fun segurar(antes: TextFieldValue, novo: TextFieldValue): TextFieldValue {
+        querida = null
+        val a = antes.selection
+        val n = novo.selection
+        if (novo.text != antes.text || a.collapsed || n.collapsed || (a.start == n.start) == (a.end == n.end)) return novo
+        inicio = a.start != n.start
+        val ponta = if (inicio) n.start else n.end
+        val linha = linha(ponta) ?: return novo
+        abaixo = linha.endInclusive > rolagem.value + rolagem.viewportSize
+        if (!abaixo && linha.start >= rolagem.value) return novo
+        querida = ponta
+        return mostrar(novo) ?: novo.also { querida = null }
+    }
+
+    /** A seleção até onde o texto já rolou. */
+    fun mostrar(valor: TextFieldValue): TextFieldValue? {
+        val alvo = querida ?: return null
+        val texto = medido() ?: return null
+        val alto = rolagem.value - recuo
+        val baixo = alto + rolagem.viewportSize
+        val aVista = if (abaixo) {
+            var l = texto.getLineForVerticalPosition(baixo)
+            while (l > 0 && texto.getLineBottom(l) > baixo) l--
+            minOf(alvo, texto.getLineEnd(l, visibleEnd = true))
+        } else {
+            var l = texto.getLineForVerticalPosition(alto)
+            while (l < texto.lineCount - 1 && texto.getLineTop(l) < alto) l++
+            maxOf(alvo, texto.getLineStart(l))
+        }
+        val parada = if (inicio) valor.selection.end else valor.selection.start
+        // Nunca passa para o outro lado da ponta que ficou parada.
+        if (aVista == parada || (aVista < parada) != (alvo < parada)) return null
+        return valor.copy(selection = if (inicio) TextRange(aVista, parada) else TextRange(parada, aVista))
+    }
+
+    /** O dedo já está à vista, ou não há mais o que rolar. */
+    fun chegou(valor: TextFieldValue): TextFieldValue? {
+        val alvo = querida ?: return null
+        querida = null
+        return valor.copy(selection = if (inicio) TextRange(alvo, valor.selection.end) else TextRange(valor.selection.start, alvo))
+    }
+
+    fun esquecer() { querida = null }
+
+    private fun linha(ponta: Int): ClosedFloatingPointRange<Float>? =
+        medido()?.let { it.getCursorRect(ponta.coerceIn(0, it.layoutInput.text.length)) }?.let { it.top + recuo..it.bottom + recuo }
+}
+
+/**
  * Rola o texto do editor com a seleção: ao arrastar uma ponta até perto da borda, ao ir de um achado a outro e quando o
  * teclado sobe por cima do cursor. [medido] é o texto como está na tela, que começa a [recuo] do alto do que rola.
  */
 @Composable
-internal fun SeguirSelecao(estado: EstadoEditor, rolagem: ScrollState, recuo: Float, medido: () -> TextLayoutResult?) {
+internal fun SeguirSelecao(estado: EstadoEditor, rolagem: ScrollState, recuo: Float, arrastada: PontaDaSelecao, medido: () -> TextLayoutResult?) {
     val densidade = LocalDensity.current
-    LaunchedEffect(estado, rolagem, recuo, densidade) {
+    LaunchedEffect(estado, rolagem, recuo, densidade, arrastada) {
         val borda = with(densidade) { PERTO_DA_BORDA.toPx() }
         val maxima = with(densidade) { 1200.dp.toPx() }
         class Alvo(val ponta: Int, val emCima: Float, val embaixo: Float)
@@ -73,7 +135,12 @@ internal fun SeguirSelecao(estado: EstadoEditor, rolagem: ScrollState, recuo: Fl
                     val velho = antes
                     antes = agora
                     // Quem escreve é acompanhado pelo próprio campo.
-                    if (agora.text != velho.text) { alvo = null; return@collect }
+                    if (agora.text != velho.text) { alvo = null; arrastada.esquecer(); return@collect }
+                    arrastada.querida?.let {
+                        alvo = Alvo(it, if (arrastada.abaixo) 0f else borda, if (arrastada.abaixo) borda else 0f)
+                        pedidos.trySend(Unit)
+                        return@collect
+                    }
                     val ponta = pontaMovida(velho.selection, agora.selection, agora.text.length) ?: return@collect
                     val arrastando = !velho.selection.collapsed && (velho.selection.start == agora.selection.start) != (velho.selection.end == agora.selection.end)
                     val desceu = ponta > (if (velho.selection.end == agora.selection.end) velho.selection.start else velho.selection.end)
@@ -111,11 +178,14 @@ internal fun SeguirSelecao(estado: EstadoEditor, rolagem: ScrollState, recuo: Fl
                             val passo = if (arrastando) (falta * 8 * segundos).coerceIn(-maxima * segundos, maxima * segundos) else falta * minOf(1f, 14 * segundos)
                             val inteiro = if (abs(passo) < 1f) (if (falta > 0) 1f else -1f) else passo
                             if (scrollBy(inteiro) == 0f) break
+                            arrastada.mostrar(estado.valor)?.let(estado::mostrarSelecao)
                         }
                     }
+                    arrastada.chegou(estado.valor)?.let(estado::mostrarSelecao)
                 } catch (_: CancellationException) {
                     // A pessoa rolou com o dedo, e vale o que ela fez.
                     ensureActive()
+                    arrastada.esquecer()
                 }
                 alvo = null
             }

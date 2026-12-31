@@ -220,7 +220,9 @@ private fun Campo(
     LaunchedEffect(comFoco) { if (comFoco) foco.requestFocus() }
     val rolagem = rememberScrollState()
     val medido = remember { arrayOfNulls<TextLayoutResult>(1) }
-    SeguirSelecao(estado, rolagem, with(LocalDensity.current) { RECUO_DO_CARTAO.toPx() }) { medido[0] }
+    val recuo = with(LocalDensity.current) { RECUO_DO_CARTAO.toPx() }
+    val arrastada = remember(rolagem, recuo) { PontaDaSelecao(rolagem, recuo) { medido[0] } }
+    SeguirSelecao(estado, rolagem, recuo, arrastada) { medido[0] }
     Box(
         modifier.fillMaxHeight().clip(MaterialTheme.shapes.extraLarge).background(cores.surfaceContainer)
             // O gesto é daqui, para segurar e arrastar continuar selecionando em vez de rolar.
@@ -231,7 +233,7 @@ private fun Campo(
             value = estado.valor,
             onValueChange = { novo ->
                 val antes = estado.texto
-                estado.aoDigitar(novo)
+                estado.aoDigitar(arrastada.segurar(estado.valor, novo))
                 val cursor = estado.valor.selection.start
                 if (estado.texto.length - antes.length in 1..2 && estado.texto.startsWith("[[", cursor - 2)) {
                     abrir(Janela.INTERNO)

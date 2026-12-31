@@ -72,6 +72,11 @@ class EstadoEditor(textoInicial: String, tituloInicial: String = "", detalhesIni
         valor = valor.copy(selection = TextRange(inicio.coerceIn(0, texto.length), fim.coerceIn(0, texto.length)), composition = null)
     }
 
+    /** A seleção que cresce enquanto a tela rola. */
+    internal fun mostrarSelecao(novo: TextFieldValue) {
+        if (novo.text == texto && novo.selection != valor.selection) valor = novo
+    }
+
     fun desfazer() = voltar(feitos, desfeitos)
     fun refazer() = voltar(desfeitos, feitos)
 

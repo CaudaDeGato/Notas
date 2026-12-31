@@ -886,6 +886,66 @@ class AppTest {
         }
     }
 
+    /** Arrasta uma alça da seleção até a borda, passa dela e continua lá, com o dedo quase parado, como em cima de uma barra. */
+    private fun alcaAlemDaBorda(leitura: Boolean, paraCima: Boolean) {
+        notaEnorme()
+        abrirApp().use { cenario ->
+            esperar("Enorme")
+            tocarNoTexto("Enorme")
+            esperar("Editar", descricao = true)
+            if (!leitura) {
+                tocar("Editar")
+                esperar("Salvar")
+                val editor = lateinitEditor(cenario)
+                tela.runOnIdle { editor.selecionar(if (paraCima) editor.texto.length / 2 else 0) }
+            }
+            tela.waitForIdle()
+            val area = if (leitura) tela.onNode(androidx.compose.ui.test.hasScrollToIndexAction()) else tela.onAllNodes(hasSetTextAction()).let { it[it.fetchSemanticsNodes().size - 1] }
+            val caixa = area.fetchSemanticsNode().boundsInRoot
+            /** Quanto falta para o fim do gesto: a ponta da seleção na edição, o último parágrafo à vista na leitura. */
+            fun onde(): Int = if (!leitura) lateinitEditor(cenario).valor.selection.run { if (paraCima) -min else max }
+                else tela.onAllNodes(hasText("Parágrafo", substring = true)).fetchSemanticsNodes().maxOf { it.config[androidx.compose.ui.semantics.SemanticsProperties.Text].first().text.split(" ")[1].toInt() }
+
+            val palavra = Offset(200f, caixa.center.y + 48f)
+            val raiz = tela.onAllNodes(androidx.compose.ui.test.isRoot())[0]
+            raiz.performTouchInput { down(palavra) }
+            tela.mainClock.advanceTimeBy(700)
+            raiz.performTouchInput { up() }
+            tela.waitForIdle()
+            // Cada alça fica em uma janela própria, que anda com ela. O dedo é o da tela.
+            val alcas = tela.onAllNodes(androidx.compose.ui.test.SemanticsMatcher("alça") { n -> n.config.any { it.key.name == "SelectionHandleInfo" } })
+            val nome = if (paraCima) "SelectionStart" else "SelectionEnd"
+            fun alca() = alcas[alcas.fetchSemanticsNodes().indexOfFirst { n -> n.config.any { nome in it.value.toString() } }]
+            alca().performTouchInput { down(center) }
+            var y = palavra.y
+            fun andar(ate: Float, passos: Int) {
+                val passo = (ate - y) / passos
+                repeat(passos) { i ->
+                    y += passo
+                    val canto = alca().fetchSemanticsNode().layoutInfo.coordinates.localToScreen(Offset.Zero)
+                    alca().performTouchInput { moveTo(Offset(palavra.x + i % 2, y) - canto) }
+                    tela.mainClock.advanceTimeBy(32)
+                }
+            }
+            val alem = if (paraCima) caixa.top - 70f else if (leitura) caixa.bottom - 2f else caixa.bottom + 60f
+            andar(alem, 14)
+            val chegou = onde()
+            andar(alem + 1f, 30)
+            val depois = onde()
+            andar(alem, 30)
+            val fim = onde()
+            assertTrue("$chegou $depois $fim", depois > chegou && fim > depois)
+            alca().performTouchInput { up() }
+            tela.waitForIdle()
+            // Sem o dedo, a tela só termina de chegar onde ele estava.
+            assertTrue("$fim ${onde()}", kotlin.math.abs(onde() - fim) < if (leitura) 3 else 200)
+        }
+    }
+
+    @Test @Config(shadows = [LupaFalsa::class]) fun `na edicao a alca passa da barra de baixo e a tela continua rolando`() = alcaAlemDaBorda(leitura = false, paraCima = false)
+    @Test @Config(shadows = [LupaFalsa::class]) fun `na edicao a alca passa da barra do alto e a tela continua rolando`() = alcaAlemDaBorda(leitura = false, paraCima = true)
+    @Test @Config(shadows = [LupaFalsa::class]) fun `na leitura a alca chega ao fim da tela e ela continua rolando`() = alcaAlemDaBorda(leitura = true, paraCima = false)
+
     private fun lateinitEditor(cenario: ActivityScenario<PrincipalActivity>): com.experimentoslcs.wikilocal.editorreader.EstadoEditor {
         lateinit var e: com.experimentoslcs.wikilocal.editorreader.EstadoEditor
         cenario.onActivity { e = modelo(it).estado.value.aberta!!.editor!! }
