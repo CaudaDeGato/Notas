@@ -1,6 +1,6 @@
 package com.notas.offline.indexgraph
 
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.arquivos.Caminho
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
@@ -51,7 +51,7 @@ class NotaEmTextoTest {
         assertEquals("*Chá*\n\na\n\nb\n\nc `&nc;` &nc; d\n\n```\n&nc;\n```", NotaEmTexto.montar("Chá", corpo, emptyMap(), emptyList(), null))
         assertEquals("a\nb\nc &nc; &nc; d\n&nc;", ComecoDaNota.ler("Chá", corpo))
         assertEquals(corpo.lines().size, QuebraDeCartao.trocar(corpo, "x").lines().size)
-        val nota = Documento(Area.NOTAS, CaminhoWiki.de("notas/a.md"), CaminhoWiki.de("notas/a.md"), null, "Chá", null, emptyList(), 0, emptyList(), emptySet(), texto = "Dia 1\n\n&nc;\n\nDia 2")
+        val nota = Documento(Area.NOTAS, Caminho.de("notas/a.md"), Caminho.de("notas/a.md"), null, "Chá", null, emptyList(), 0, emptyList(), emptySet(), texto = "Dia 1\n\n&nc;\n\nDia 2")
         assertEquals("Dia 1    Dia 2", Buscador(Catalogo(listOf(nota), emptyList())).buscar(Consulta.ler("dia")).single().trecho)
     }
 

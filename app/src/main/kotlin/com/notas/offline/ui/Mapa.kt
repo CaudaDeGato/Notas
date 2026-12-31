@@ -61,8 +61,8 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
-import com.notas.offline.EstadoWiki
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.EstadoNotas
+import com.notas.offline.arquivos.Caminho
 import com.notas.offline.editorreader.Escolha
 import com.notas.offline.editorreader.Filtro
 import com.notas.offline.indexgraph.Disposicao
@@ -81,11 +81,11 @@ private class Desenho(val grafo: Grafo, val posicoes: FloatArray, val graus: Int
 
 /** Vizinhança de uma nota, a 1 ou 2 ligações de distância. */
 @Composable
-fun MapaLocal(centro: String, estado: EstadoWiki, abrir: (Documento) -> Unit, abrirArquivo: (CaminhoWiki) -> Unit, fechar: () -> Unit) {
+fun MapaLocal(centro: String, estado: EstadoNotas, abrir: (Documento) -> Unit, abrirArquivo: (Caminho) -> Unit, fechar: () -> Unit) {
     var graus by rememberSaveable { mutableStateOf(1) }
     var arquivos by rememberSaveable { mutableStateOf(true) }
     val grafo = remember(estado.catalogo, centro, graus, arquivos) {
-        val perto = Grafo.vizinhos(estado.catalogo, CaminhoWiki.de(centro), graus)
+        val perto = Grafo.vizinhos(estado.catalogo, Caminho.de(centro), graus)
         Grafo.de(estado.catalogo, comQuebrados = true, comArquivos = arquivos) { it.caminho in perto }
     }
     Surface(Modifier.fillMaxSize()) {
@@ -102,8 +102,8 @@ fun MapaLocal(centro: String, estado: EstadoWiki, abrir: (Documento) -> Unit, ab
 
 @Composable
 private fun Mapa(
-    grafo: Grafo, estado: EstadoWiki, ligacoes: Ligacoes, centro: String, abrir: (Documento) -> Unit,
-    abrirArquivo: (CaminhoWiki) -> Unit, modifier: Modifier,
+    grafo: Grafo, estado: EstadoNotas, ligacoes: Ligacoes, centro: String, abrir: (Documento) -> Unit,
+    abrirArquivo: (Caminho) -> Unit, modifier: Modifier,
 ) {
     val desenho by produceState<Desenho?>(null, grafo) {
         value = withContext(Dispatchers.Default) {

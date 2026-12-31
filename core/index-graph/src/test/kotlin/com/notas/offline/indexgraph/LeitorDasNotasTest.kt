@@ -6,10 +6,10 @@ import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
-class LeitorDaWikiTest {
+class LeitorDasNotasTest {
     @TempDir lateinit var raiz: File
     private fun por(caminho: String, texto: String) = File(raiz, caminho).run { parentFile.mkdirs(); writeText(texto) }
-    private fun ler() = LeitorDaWiki(ArquivosEmDisco(raiz)).ler()
+    private fun ler() = LeitorDasNotas(ArquivosEmDisco(raiz)).ler()
 
     @Test fun `monta o catalogo e o diagnostico a partir dos arquivos`() {
         por("itens/geladeira--2026-03-10/meta.json", """{"id":"itm_gela","titulo":"Geladeira","tipo":"manual","anexos":[{"id":"att_video","arquivo":"v.mp4"}]}""")

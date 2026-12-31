@@ -1,6 +1,6 @@
 package com.notas.offline.indexgraph
 
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.arquivos.Caminho
 import java.net.URLDecoder
 
 /** Um título `#` com tudo o que está sob ele. [inicio] é a linha do título; [fim], a primeira linha depois da seção. */
@@ -40,12 +40,12 @@ object Montagem {
     }
 
     /** Arquivos citados por endereço relativo, vistos da pasta [base]. */
-    fun citados(corpo: String, base: CaminhoWiki): Set<CaminhoWiki> = buildSet {
+    fun citados(corpo: String, base: Caminho): Set<Caminho> = buildSet {
         trocarEnderecos(corpo) { endereco -> resolver(base, endereco)?.let { add(it.first) }; null }
     }
 
     /** Refaz os endereços relativos de um texto que passa da pasta [de] para a pasta [para]. [levados] são os arquivos copiados junto, com o nome novo. */
-    fun mudarDePasta(corpo: String, de: CaminhoWiki, para: CaminhoWiki, levados: Map<CaminhoWiki, String> = emptyMap()): String {
+    fun mudarDePasta(corpo: String, de: Caminho, para: Caminho, levados: Map<Caminho, String> = emptyMap()): String {
         if (de == para && levados.isEmpty()) return corpo
         return trocarEnderecos(corpo) { endereco ->
             val (alvo, recorte) = resolver(de, endereco) ?: return@trocarEnderecos null
@@ -59,7 +59,7 @@ object Montagem {
         if (novo == null) m.value else m.groupValues[1] + if (novo.any { it.isWhitespace() || it in "()" }) "<$novo>" else novo
     }
 
-    private fun resolver(base: CaminhoWiki, endereco: String): Pair<CaminhoWiki, String>? {
+    private fun resolver(base: Caminho, endereco: String): Pair<Caminho, String>? {
         val recorte = RECORTE.find(endereco)?.value.orEmpty()
         val limpo = endereco.removeSuffix(recorte)
         val lido = try { URLDecoder.decode(limpo.replace("+", "%2B"), "UTF-8") } catch (_: IllegalArgumentException) { limpo }
@@ -71,10 +71,10 @@ object Montagem {
                 else -> partes += it
             }
         }
-        return try { CaminhoWiki.de(partes.joinToString("/")) to recorte } catch (_: IllegalArgumentException) { null }
+        return try { Caminho.de(partes.joinToString("/")) to recorte } catch (_: IllegalArgumentException) { null }
     }
 
-    private fun relativo(base: CaminhoWiki, alvo: CaminhoWiki): String {
+    private fun relativo(base: Caminho, alvo: Caminho): String {
         val comum = base.partes.zip(alvo.partes).takeWhile { (a, b) -> a == b }.size
         return (List(base.partes.size - comum) { ".." } + alvo.partes.drop(comum)).joinToString("/").replace("%", "%25")
     }

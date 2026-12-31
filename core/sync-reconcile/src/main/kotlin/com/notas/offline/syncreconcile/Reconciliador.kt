@@ -1,10 +1,10 @@
 package com.notas.offline.syncreconcile
 
 import com.notas.offline.arquivos.ArquivoNaoEncontrado
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.arquivos.Caminho
 import com.notas.offline.arquivos.EntradaArquivo
 import com.notas.offline.arquivos.EscritaAtomica
-import com.notas.offline.arquivos.EstruturaWiki
+import com.notas.offline.arquivos.Estrutura
 import com.notas.offline.arquivos.MudouForaDoApp
 import com.notas.offline.arquivos.OperacoesArquivo
 import com.notas.offline.arquivos.Precondicao
@@ -56,7 +56,7 @@ class Reconciliador(
 ) {
     fun varrer(catalogo: Catalogo): Pendencias {
         val anterior = lerIndice()
-        val arquivos = LinkedHashMap<CaminhoWiki, ArquivoVisto>()
+        val arquivos = LinkedHashMap<Caminho, ArquivoVisto>()
         val porDocumento = catalogo.documentos.associate { doc -> doc.caminho to arquivosDe(doc) }
         porDocumento.values.flatten().forEach { arquivos[it.caminho] = assinatura(it, anterior) }
 
@@ -96,7 +96,7 @@ class Reconciliador(
     }
 
     fun comparar(conflito: Conflito): Comparado {
-        fun versao(caminho: CaminhoWiki, texto: CaminhoWiki?): Comparado.Versao {
+        fun versao(caminho: Caminho, texto: Caminho?): Comparado.Versao {
             val info = ops.info(texto ?: caminho) ?: throw ArquivoNaoEncontrado(caminho)
             if (texto == null) {
                 val hash = if (info.ehPasta || info.tamanho > LIMITE_ASSINATURA) null else ops.sha256(caminho)
@@ -169,7 +169,7 @@ class Reconciliador(
 
     // --- Detecção ---
 
-    private fun duplicado(a: Documento, b: Documento, arquivos: Map<CaminhoWiki, ArquivoVisto>): Conflito {
+    private fun duplicado(a: Documento, b: Documento, arquivos: Map<Caminho, ArquivoVisto>): Conflito {
         val notaA = a.nota
         val notaB = b.nota
         val textoDiverge = notaA != null && notaB != null && arquivos[notaA]?.sha256 != arquivos[notaB]?.sha256
@@ -190,7 +190,7 @@ class Reconciliador(
     private fun copias(
         doc: Documento,
         conteudo: List<EntradaArquivo>,
-        arquivos: Map<CaminhoWiki, ArquivoVisto>,
+        arquivos: Map<Caminho, ArquivoVisto>,
     ): List<Conflito> = conteudo.mapNotNull { entrada ->
         val copia = entrada.caminho
         val nomeOriginal = nomeSemMarcaDeCopia(copia.nome) ?: return@mapNotNull null
@@ -216,8 +216,8 @@ class Reconciliador(
     private fun sugerir(
         catalogo: Catalogo,
         sumidos: Collection<DocumentoVisto>,
-        porDocumento: Map<CaminhoWiki, List<EntradaArquivo>>,
-        arquivos: Map<CaminhoWiki, ArquivoVisto>,
+        porDocumento: Map<Caminho, List<EntradaArquivo>>,
+        arquivos: Map<Caminho, ArquivoVisto>,
         anterior: Indice,
     ): List<Sugestao> {
         val assinaturaDosSumidos = sumidos.associateWith { sumido ->
@@ -254,9 +254,9 @@ class Reconciliador(
     }
 
     private fun arquivosDe(doc: Documento): List<EntradaArquivo> {
-        fun descer(pasta: CaminhoWiki): List<EntradaArquivo> = ops.listar(pasta)
+        fun descer(pasta: Caminho): List<EntradaArquivo> = ops.listar(pasta)
             // Derivados são refeitos pelo app, e dois itens podem ter o mesmo texto extraído.
-            .filter { !it.caminho.nome.startsWith('.') && it.caminho.nome != EstruturaWiki.DERIVADOS && !EscritaAtomica.ehTemporario(it.caminho.nome) }
+            .filter { !it.caminho.nome.startsWith('.') && it.caminho.nome != Estrutura.DERIVADOS && !EscritaAtomica.ehTemporario(it.caminho.nome) }
             .flatMap { if (it.ehPasta) descer(it.caminho) else listOf(it) }
         if (doc.nota == doc.caminho) return listOfNotNull(ops.info(doc.caminho))
         val info = ops.info(doc.caminho) ?: return emptyList()
@@ -274,7 +274,7 @@ class Reconciliador(
 
     private fun atualizarNomeConhecido(doc: Documento) {
         if (doc.nota == doc.caminho) return
-        val caminho = doc.caminho / EstruturaWiki.META
+        val caminho = doc.caminho / Estrutura.META
         if (ops.info(caminho) == null) return
         val texto = ops.lerTexto(caminho)
         val meta = (MetaJson.ler(texto) as? LeituraMeta.Valida)?.meta ?: return
@@ -289,34 +289,34 @@ class Reconciliador(
 
     // --- Decisões ---
 
-    private fun conferir(caminho: CaminhoWiki, texto: CaminhoWiki?, versao: Comparado.Versao) {
+    private fun conferir(caminho: Caminho, texto: Caminho?, versao: Comparado.Versao) {
         val alvo = texto ?: caminho
         if (ops.info(alvo) == null) throw MudouForaDoApp(alvo)
         if (versao.sha256 != null && ops.sha256(alvo) != versao.sha256) throw MudouForaDoApp(alvo)
     }
 
-    private fun arquivar(caminho: CaminhoWiki) = ops.mover(caminho, novaPastaNaLixeira(caminho))
+    private fun arquivar(caminho: Caminho) = ops.mover(caminho, novaPastaNaLixeira(caminho))
 
-    private fun arquivarCopia(caminho: CaminhoWiki) {
+    private fun arquivarCopia(caminho: Caminho) {
         val destino = novaPastaNaLixeira(caminho) / caminho.nome
         ops.criar(destino) { saida -> ops.abrirLeitura(caminho).use { it.copyTo(saida) } }
         if (ops.sha256(destino) != ops.sha256(caminho)) throw IOException("A cópia de segurança não confere: $destino")
     }
 
     /** Uma pasta por versão arquivada, com o caminho de origem no nome, para dar para achar no Meus Arquivos. */
-    private fun novaPastaNaLixeira(origem: CaminhoWiki): CaminhoWiki {
+    private fun novaPastaNaLixeira(origem: Caminho): Caminho {
         val nome = NomeArquivo.slug(origem.texto).take(80)
         val base = "conflito-$nome--${LocalDate.now(relogio)}"
         val pasta = generateSequence(1) { it + 1 }
-            .map { EstruturaWiki.LIXEIRA / if (it == 1) base else "$base--$it" }
+            .map { Estrutura.LIXEIRA / if (it == 1) base else "$base--$it" }
             .first { ops.info(it) == null }
         ops.criarPasta(pasta)
         return pasta
     }
 
-    private fun gravarId(documento: CaminhoWiki, id: IdEstavel, titulo: String? = null) {
+    private fun gravarId(documento: Caminho, id: IdEstavel, titulo: String? = null) {
         val info = ops.info(documento) ?: throw ArquivoNaoEncontrado(documento)
-        val alvo = if (info.ehPasta) documento / EstruturaWiki.META else documento
+        val alvo = if (info.ehPasta) documento / Estrutura.META else documento
         val atual = if (ops.info(alvo) == null) null else ops.lerBytes(alvo)
         if (atual == null) {
             val agora = OffsetDateTime.now(relogio).truncatedTo(ChronoUnit.SECONDS)
@@ -358,7 +358,7 @@ class Reconciliador(
     )).toString()))
 
     private fun registrar(linhas: List<String>) {
-        val caminho = EstruturaWiki.LOGS / "reconciliacao--${LocalDate.now(relogio)}.jsonl"
+        val caminho = Estrutura.LOGS / "reconciliacao--${LocalDate.now(relogio)}.jsonl"
         val atual = if (ops.info(caminho) == null) null else ops.lerBytes(caminho)
         escrita.gravar(caminho, atual?.let { Precondicao.SemMudancaDesde(it.sha256()) } ?: Precondicao.NaoExiste) { saida ->
             atual?.let(saida::write)
@@ -367,16 +367,16 @@ class Reconciliador(
     }
 
     private fun lerIndice(): Indice =
-        if (ops.info(EstruturaWiki.INDICE) == null) Indice() else Indice.ler(ops.lerTexto(EstruturaWiki.INDICE))
+        if (ops.info(Estrutura.INDICE) == null) Indice() else Indice.ler(ops.lerTexto(Estrutura.INDICE))
 
     private fun gravarIndice(anterior: Indice, novo: Indice) {
-        val existe = ops.info(EstruturaWiki.INDICE) != null
+        val existe = ops.info(Estrutura.INDICE) != null
         if (existe && anterior == novo) return
-        val condicao = if (existe) Precondicao.SemMudancaDesde(ops.sha256(EstruturaWiki.INDICE)) else Precondicao.NaoExiste
-        escrita.gravarTexto(EstruturaWiki.INDICE, novo.paraJson(), condicao)
+        val condicao = if (existe) Precondicao.SemMudancaDesde(ops.sha256(Estrutura.INDICE)) else Precondicao.NaoExiste
+        escrita.gravarTexto(Estrutura.INDICE, novo.paraJson(), condicao)
     }
 
-    private fun CaminhoWiki.dentroDe(pasta: CaminhoWiki) = this == pasta || texto.startsWith("${pasta.texto}/")
+    private fun Caminho.dentroDe(pasta: Caminho) = this == pasta || texto.startsWith("${pasta.texto}/")
 
     companion object {
         private const val LIMITE_ASSINATURA = 16L * 1024 * 1024

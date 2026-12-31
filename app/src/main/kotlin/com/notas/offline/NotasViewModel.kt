@@ -29,9 +29,9 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.arquivos.Caminho
 import com.notas.offline.arquivos.EscritaAtomica
-import com.notas.offline.arquivos.EstruturaWiki
+import com.notas.offline.arquivos.Estrutura
 import com.notas.offline.arquivos.MudouForaDoApp
 import com.notas.offline.arquivos.Precondicao
 import com.notas.offline.arquivos.ResultadoRecuperacao
@@ -58,7 +58,7 @@ import com.notas.offline.editorreader.EstadoEditor
 import com.notas.offline.indexgraph.Catalogo
 import com.notas.offline.indexgraph.Documento
 import com.notas.offline.indexgraph.Frontmatter
-import com.notas.offline.indexgraph.LeitorDaWiki
+import com.notas.offline.indexgraph.LeitorDasNotas
 import com.notas.offline.indexgraph.LinkInterno
 import com.notas.offline.indexgraph.TipoCampo
 import com.notas.offline.indexgraph.IdEstavel
@@ -112,7 +112,7 @@ import java.time.temporal.ChronoUnit
 
 /** Nota aberta. [caminho] nulo é uma nota nova, que só vira arquivo ao salvar. */
 data class NotaAberta(
-    val caminho: CaminhoWiki?,
+    val caminho: Caminho?,
     val titulo: String,
     /** Arquivo como foi lido. O cabeçalho não aparece no editor, para ninguém apagar o ID sem querer. */
     val conteudo: Frontmatter,
@@ -151,7 +151,7 @@ class MetaLido(val meta: MetaItem, val texto: String) {
 }
 
 /** Arquivo aberto dentro do app. [recorte] é a página do PDF ou o tempo do vídeo pedidos pelo link. */
-data class ArquivoAberto(val caminho: CaminhoWiki, val recorte: Recorte? = null) {
+data class ArquivoAberto(val caminho: Caminho, val recorte: Recorte? = null) {
     val tipo: TipoDeArquivo get() = TipoDeArquivo.de(caminho.nome)
 }
 
@@ -164,10 +164,10 @@ class Conferido(val conferencia: Conferencia, val abrir: () -> InputStream)
 /** Tarefa longa em curso. [parte] vai de 0 a 1, ou é nula quando não há como medir. */
 data class Andamento(val texto: String, val parte: Float? = null)
 
-data class AnexoVisto(val caminho: CaminhoWiki, val tamanho: Long, val medidas: Pair<Int, Int>? = null)
+data class AnexoVisto(val caminho: Caminho, val tamanho: Long, val medidas: Pair<Int, Int>? = null)
 
-data class EstadoWiki(
-    val pastaWiki: String? = null,
+data class EstadoNotas(
+    val pastaDasNotas: String? = null,
     val pastaBackups: String? = null,
     val lendo: Boolean = false,
     val catalogo: Catalogo = Catalogo(emptyList(), emptyList()),
@@ -183,7 +183,7 @@ data class EstadoWiki(
     /** Cor própria das notas que têm uma, por ID. */
     val cores: Map<String, CorDaNota> = emptyMap(),
     /** Documentos marcados na aba à vista, para organizar juntos. */
-    val selecao: Set<CaminhoWiki> = emptySet(),
+    val selecao: Set<Caminho> = emptySet(),
     val atalho: Atalho? = null,
     val conflito: Comparado? = null,
     val aberta: NotaAberta? = null,
@@ -226,17 +226,17 @@ data class EstadoWiki(
     }
 }
 
-class WikiViewModel(app: Application) : AndroidViewModel(app) {
+class NotasViewModel(app: Application) : AndroidViewModel(app) {
     private class Acesso(val pasta: String, val ops: ArquivosSaf) {
         val escrita = EscritaAtomica(ops)
         val reconciliador = Reconciliador(ops, escrita)
         val itensSemArquivos = ItensSemArquivos(ops, escrita)
         val itens = Itens(ops, escrita, medir = { caminho -> LeitorDeImagem.medidas { ops.abrirDescritor(caminho) } })
         val textos = TextoExtraido(ops, escrita)
-        val buscas = ListaGuardada(ops, escrita, EstruturaWiki.BUSCAS)
+        val buscas = ListaGuardada(ops, escrita, Estrutura.BUSCAS)
         val versoes = Versoes(ops, escrita)
-        val fixadas = ListaGuardada(ops, escrita, EstruturaWiki.FIXADAS)
-        val cores = ListaGuardada(ops, escrita, EstruturaWiki.CORES)
+        val fixadas = ListaGuardada(ops, escrita, Estrutura.FIXADAS)
+        val cores = ListaGuardada(ops, escrita, Estrutura.CORES)
     }
 
     private val pastas = PastasEscolhidas(app)
@@ -245,12 +245,12 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
     private val umaPorVez = Disco.umaPorVez
     private val reconhecedor by lazy { Disco.criarReconhecedor() }
     /** Pastas já conferidas pela fila de extração, com a data de quando foram vistas. */
-    private val conferidas = java.util.concurrent.ConcurrentHashMap<CaminhoWiki, Long>()
-    private val semExtracao = java.util.concurrent.ConcurrentHashMap.newKeySet<CaminhoWiki>()
+    private val conferidas = java.util.concurrent.ConcurrentHashMap<Caminho, Long>()
+    private val semExtracao = java.util.concurrent.ConcurrentHashMap.newKeySet<Caminho>()
     private val miniaturas = Miniaturas(app)
     /** Fotos da nota já lidas, para não piscarem quando ela volta a aparecer. Relidas quando os arquivos podem ter mudado. */
-    private val fotos = object : android.util.LruCache<CaminhoWiki, ImageBitmap>(96 * 1024 * 1024) {
-        override fun sizeOf(key: CaminhoWiki, value: ImageBitmap) = value.asAndroidBitmap().allocationByteCount
+    private val fotos = object : android.util.LruCache<Caminho, ImageBitmap>(96 * 1024 * 1024) {
+        override fun sizeOf(key: Caminho, value: ImageBitmap) = value.asAndroidBitmap().allocationByteCount
     }
     private val poucasPorVez = Semaphore(2)
     private var acesso: Acesso? = null
@@ -265,13 +265,13 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
         private set
     var visualDaEntrada by mutableStateOf(visualGuardada("visual_entrada"))
         private set
-    var visualDaWiki by mutableStateOf(visualGuardada("visual_wiki"))
+    var visualDasNotas by mutableStateOf(visualGuardada("visual_wiki"))
         private set
     private var recuperacao: Job? = null
     private var naEntrada = true
 
-    private val _estado = MutableStateFlow(EstadoWiki())
-    val estado: StateFlow<EstadoWiki> = _estado
+    private val _estado = MutableStateFlow(EstadoNotas())
+    val estado: StateFlow<EstadoNotas> = _estado
 
     init {
         conectar()
@@ -296,12 +296,12 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun conectar() {
-        val wiki = pastas.atual(Pasta.WIKI)
-        val mudou = acesso?.pasta != wiki?.toString()
+        val pastaDasNotas = pastas.atual(Pasta.NOTAS)
+        val mudou = acesso?.pasta != pastaDasNotas?.toString()
         _estado.update {
-            val base = if (mudou) EstadoWiki(mensagem = it.mensagem) else it
+            val base = if (mudou) EstadoNotas(mensagem = it.mensagem) else it
             base.copy(
-                pastaWiki = wiki?.let(pastas::nome),
+                pastaDasNotas = pastaDasNotas?.let(pastas::nome),
                 pastaBackups = pastas.atual(Pasta.BACKUPS)?.let(pastas::nome),
                 lembrete = lembrete.ligado,
             )
@@ -310,7 +310,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
             conferidas.clear()
             semExtracao.clear()
         }
-        if (mudou) acesso = wiki?.let { Acesso(it.toString(), ArquivosSaf(getApplication<Application>().contentResolver, it)) }
+        if (mudou) acesso = pastaDasNotas?.let { Acesso(it.toString(), ArquivosSaf(getApplication<Application>().contentResolver, it)) }
         atualizar()
     }
 
@@ -322,10 +322,10 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
         fotos.evictAll()
         leitura = noDisco(aoTerminar = { it.copy(lendo = false) }) {
             _estado.update { it.copy(lendo = true) }
-            EstruturaWiki.garantir(acesso.ops)
+            Estrutura.garantir(acesso.ops)
             val duvidosas = recuperarGravacoes(acesso)
             corrigirItensSemArquivos(acesso)
-            val lido = LeitorDaWiki(acesso.ops).ler()
+            val lido = LeitorDasNotas(acesso.ops).ler()
             val catalogo = lido.copy(problemas = duvidosas + lido.problemas)
             _estado.update { it.copy(catalogo = catalogo) }
             val pendencias = acesso.reconciliador.varrer(catalogo)
@@ -334,10 +334,10 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
             val fixadas = acesso.fixadas.ler().toSet()
             val cores = CorDaNota.ler(acesso.cores.ler())
             if (_estado.value.telaDaLixeira != null) {
-                val lixeira = LeitorDaWiki(acesso.ops).lerLixeira()
+                val lixeira = LeitorDasNotas(acesso.ops).lerLixeira()
                 _estado.update { if (it.telaDaLixeira == null) it else it.copy(telaDaLixeira = lixeira) }
             }
-            // Um problema na pasta de backups não pode impedir o uso da wiki.
+            // Um problema na pasta de backups não pode impedir o uso das notas.
             val backups = try { backup()?.listar().orEmpty() } catch (_: IOException) { emptyList() }
             _estado.update { it.copy(backups = backups) }
             _estado.update { it.copy(pendencias = pendencias, modelos = modelos, buscas = buscas, fixadas = fixadas, cores = cores) }
@@ -373,7 +373,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun lerLixeira(): List<Documento> {
         val acesso = acesso ?: return emptyList()
         return try {
-            withContext(Dispatchers.IO) { umaPorVez.withLock { LeitorDaWiki(acesso.ops).lerLixeira() } }
+            withContext(Dispatchers.IO) { umaPorVez.withLock { LeitorDasNotas(acesso.ops).lerLixeira() } }
         } catch (_: IOException) {
             emptyList()
         }
@@ -403,8 +403,8 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
         preferencias.edit().putString("visual_entrada", nova.name).apply()
     }
 
-    fun verWikiComo(nova: Visualizacao) {
-        visualDaWiki = nova
+    fun verNotasComo(nova: Visualizacao) {
+        visualDasNotas = nova
         preferencias.edit().putString("visual_wiki", nova.name).apply()
     }
 
@@ -415,7 +415,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             recuperacao?.join()
             when {
-                _estado.value.pastaWiki == null -> Unit
+                _estado.value.pastaDasNotas == null -> Unit
                 _estado.value.aberta?.editor != null -> avisar("Salve ou descarte esta nota antes de usar o atalho.")
                 else -> _estado.update { it.copy(atalho = atalho, aberta = null, arquivo = null, conflito = null, telaDaLixeira = null, versoes = null, telaDasTags = false) }
             }
@@ -429,15 +429,15 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
     fun abrirLixeira() {
         val acesso = acesso ?: return
         noDisco {
-            val lixeira = LeitorDaWiki(acesso.ops).lerLixeira()
+            val lixeira = LeitorDasNotas(acesso.ops).lerLixeira()
             _estado.update { it.copy(telaDaLixeira = lixeira) }
         }
     }
 
     fun fecharLixeira() = _estado.update { it.copy(telaDaLixeira = null) }
 
-    private fun deVolta(caminho: CaminhoWiki) =
-        if (caminho.partes.first() == EstruturaWiki.CAIXA_DE_ENTRADA.nome) "De volta na caixa de entrada." else "De volta nas Notas."
+    private fun deVolta(caminho: Caminho) =
+        if (caminho.partes.first() == Estrutura.CAIXA_DE_ENTRADA.nome) "De volta na caixa de entrada." else "De volta nas Notas."
 
     fun restaurarDaLixeira(documento: Documento) {
         val acesso = acesso ?: return
@@ -514,9 +514,9 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Documentos da lista em que se pode marcar: a caixa de entrada ou o resultado da busca. */
-    fun aVista(estado: EstadoWiki): List<Documento> = if (naEntrada) estado.entrada else estado.achados.map { it.documento }
+    fun aVista(estado: EstadoNotas): List<Documento> = if (naEntrada) estado.entrada else estado.achados.map { it.documento }
 
-    fun marcar(caminho: CaminhoWiki) = _estado.update { it.copy(selecao = if (caminho in it.selecao) it.selecao - caminho else it.selecao + caminho) }
+    fun marcar(caminho: Caminho) = _estado.update { it.copy(selecao = if (caminho in it.selecao) it.selecao - caminho else it.selecao + caminho) }
     fun marcarTudo() = _estado.update { e -> e.copy(selecao = aVista(e).map { it.caminho }.toSet()) }
     fun desmarcarTudo() = _estado.update { it.copy(selecao = emptySet()) }
 
@@ -631,7 +631,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun abrirArquivo(caminho: CaminhoWiki, recorte: Recorte? = null) = _estado.update { it.copy(arquivo = ArquivoAberto(caminho, recorte)) }
+    fun abrirArquivo(caminho: Caminho, recorte: Recorte? = null) = _estado.update { it.copy(arquivo = ArquivoAberto(caminho, recorte)) }
     fun fecharArquivo() = _estado.update { it.copy(arquivo = null) }
 
     /** Endereço de um link ou imagem do Markdown, relativo à nota aberta. */
@@ -643,23 +643,23 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Foto grande, em resolução para ampliar, ou animação. */
-    suspend fun desenhoDe(caminho: CaminhoWiki): Drawable? = lendo { LeitorDeImagem.desenho(it.ops.lerBytes(caminho), 4096) }
+    suspend fun desenhoDe(caminho: Caminho): Drawable? = lendo { LeitorDeImagem.desenho(it.ops.lerBytes(caminho), 4096) }
 
-    suspend fun textoDe(caminho: CaminhoWiki): TextoLido? = lendo { acesso ->
+    suspend fun textoDe(caminho: Caminho): TextoLido? = lendo { acesso ->
         val bytes = acesso.ops.abrirLeitura(caminho).use { it.readNBytes(LIMITE_NA_TELA + 1) }
         val cortado = bytes.size > LIMITE_NA_TELA
         TextoLido(ConteudoDeTexto.decodificar(if (cortado) bytes.copyOf(LIMITE_NA_TELA) else bytes), cortado)
     }
 
     /** [versao] muda quando o arquivo muda, para a miniatura ser refeita. */
-    suspend fun miniatura(caminho: CaminhoWiki, versao: Long, capa: Boolean = false): ImageBitmap? = poucasPorVez.withPermit {
+    suspend fun miniatura(caminho: Caminho, versao: Long, capa: Boolean = false): ImageBitmap? = poucasPorVez.withPermit {
         lendo { acesso ->
             miniaturas.obter("${acesso.pasta}/$caminho?$versao", TipoDeArquivo.de(caminho.nome), capa) { acesso.ops.abrirDescritor(caminho) }?.asImageBitmap()
         }
     }
 
     /** A mesma miniatura, só se já estiver na memória. */
-    fun miniaturaPronta(caminho: CaminhoWiki, versao: Long, capa: Boolean = false): ImageBitmap? =
+    fun miniaturaPronta(caminho: Caminho, versao: Long, capa: Boolean = false): ImageBitmap? =
         acesso?.let { miniaturas.pronta("${it.pasta}/$caminho?$versao", capa)?.asImageBitmap() }
 
     private suspend fun <T> lendo(acao: (Acesso) -> T): T? = withContext(Dispatchers.IO) {
@@ -667,13 +667,13 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Bloqueante. */
-    fun descritorDe(caminho: CaminhoWiki): ParcelFileDescriptor? = acesso?.ops?.abrirDescritor(caminho)
+    fun descritorDe(caminho: Caminho): ParcelFileDescriptor? = acesso?.ops?.abrirDescritor(caminho)
 
     /** Para limpezas que precisam acontecer depois de a tela sair. */
     fun depois(acao: suspend () -> Unit) { Disco.escopo.launch { acao() } }
 
     /** Copia `[[att_...|arquivo#pag=N]]`, pronto para colar em outra nota. */
-    fun copiarLink(arquivo: CaminhoWiki, recorte: Recorte?) {
+    fun copiarLink(arquivo: Caminho, recorte: Recorte?) {
         val anexo = _estado.value.catalogo.documentos.firstOrNull { it.caminho == arquivo.pai }?.anexos?.firstOrNull { it.arquivo == arquivo.nome }
             ?: return avisar("Este arquivo foi posto na pasta por fora do app e ainda não tem ID para receber links.")
         val texto = LinkInterno(anexo.id, arquivo.nome.substringBeforeLast('.'), recorte).paraTexto()
@@ -722,12 +722,12 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun lerNota(acesso: Acesso, caminho: CaminhoWiki, titulo: String? = null): NotaAberta {
+    private fun lerNota(acesso: Acesso, caminho: Caminho, titulo: String? = null): NotaAberta {
         val bytes = acesso.ops.lerBytes(caminho)
         val texto = bytes.toString(Charsets.UTF_8)
         val conteudo = Frontmatter.ler(texto)
-        val temPasta = caminho.nome == EstruturaWiki.NOTA && caminho.partes.size > 2
-        val arquivoMeta = if (temPasta) acesso.ops.info(caminho.irmao(EstruturaWiki.META)) else null
+        val temPasta = caminho.nome == Estrutura.NOTA && caminho.partes.size > 2
+        val arquivoMeta = if (temPasta) acesso.ops.info(caminho.irmao(Estrutura.META)) else null
         val meta = arquivoMeta?.let { info ->
             val t = acesso.ops.lerTexto(info.caminho)
             val notaMaisNova = (acesso.ops.info(caminho)?.modificadoEmMs ?: 0) > info.modificadoEmMs
@@ -754,7 +754,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
     /** A mesma imagem, só se já estiver na memória. */
     fun imagemPronta(endereco: String): ImageBitmap? = caminhoRelativo(endereco)?.let { fotos[it] }
 
-    private fun resolver(base: CaminhoWiki, relativo: String): CaminhoWiki? {
+    private fun resolver(base: Caminho, relativo: String): Caminho? {
         val partes = base.partes.toMutableList()
         relativo.split('/').forEach {
             when (it) {
@@ -763,7 +763,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
                 else -> partes += it
             }
         }
-        return CaminhoWiki.de(partes.joinToString("/"))
+        return Caminho.de(partes.joinToString("/"))
     }
 
     // --- Editar ---
@@ -812,7 +812,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Saída para quando o arquivo mudou por fora: as duas versões ficam na wiki. */
+    /** Saída para quando o arquivo mudou por fora: as duas versões ficam nas notas. */
     fun salvarComoNova() {
         val nota = _estado.value.aberta ?: return
         val titulo = nota.editor?.titulo?.ifBlank { nota.titulo } ?: return
@@ -856,7 +856,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Muda a marca só na nota à vista e devolve como a linha era. Repetir desfaz. */
-    private fun alternarNaTela(caminho: CaminhoWiki, linha: Int, trocar: (String, Int) -> String?): String? {
+    private fun alternarNaTela(caminho: Caminho, linha: Int, trocar: (String, Int) -> String?): String? {
         var antes: String? = null
         _estado.update { e ->
             val nota = e.aberta?.takeIf { it.caminho == caminho }
@@ -906,7 +906,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
             if (!nota.tituloFixo && conteudo.texto("id") == null) conteudo = conteudo.com("id", IdEstavel.novoItem().texto)
             return gravar(acesso, nota, conteudo).copy(titulo = titulo, detalhes = editor.detalhes, editor = null)
         }
-        val caminhoMeta = nota.caminho!!.irmao(EstruturaWiki.META)
+        val caminhoMeta = nota.caminho!!.irmao(Estrutura.META)
         // Confere os dois arquivos antes de mudar qualquer um deles.
         if (acesso.ops.sha256(caminhoMeta) != meta.sha256) throw MudouForaDoApp(caminhoMeta)
         // O que também está no cabeçalho da nota acompanha a mudança, para os dois arquivos não discordarem.
@@ -990,7 +990,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
 
     /**
      * As [outras] entram no fim da [principal], cada uma como uma seção, e vão para a lixeira. Os anexos são copiados e os
-     * links de toda a wiki passam a apontar para o lugar novo. Nada é movido antes de a nota juntada estar gravada.
+     * links de todas as notas passam a apontar para o lugar novo. Nada é movido antes de a nota juntada estar gravada.
      */
     fun juntar(principal: Documento, outras: List<Documento>) {
         val acesso = acesso ?: return
@@ -1016,7 +1016,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
                 Montagem.Parte(nota.titulo, camposEmLinhas(nota), Montagem.mudarDePasta(nota.corpo, nota.caminho!!.pai, caminho.pai, levados))
             })
             val idsNovos = alvo.meta?.meta?.anexos.orEmpty().associate { it.arquivo to it.id }
-            fun idNovo(arquivo: CaminhoWiki) = levados[arquivo]?.let(idsNovos::get)
+            fun idNovo(arquivo: Caminho) = levados[arquivo]?.let(idsNovos::get)
             val mudar = { link: LinkInterno ->
                 val i = ids.drop(1).indexOf(link.id)
                 val recorte = link.recorte
@@ -1081,7 +1081,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Troca os links no resto da wiki. Devolve o que acrescentar ao aviso se alguma nota não pôde ser alterada. */
+    /** Troca os links no resto das notas. Devolve o que acrescentar ao aviso se alguma nota não pôde ser alterada. */
     private fun religar(acesso: Acesso, menos: List<Documento>, mudar: (LinkInterno) -> LinkInterno?): String {
         val foraDaLista = menos.map { it.caminho }.toSet()
         val falhas = _estado.value.catalogo.documentos.filter { doc -> doc.nota != null && doc.caminho !in foraDaLista && doc.links.any { mudar(it) != null } }.count { doc ->
@@ -1184,7 +1184,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
                 val caminho = gravada.caminho!!
                 // Reler depois de anexar traz hashes novos; sem esta conferência, uma edição externa passaria despercebida.
                 if (acesso.ops.sha256(caminho) != gravada.sha256) throw MudouForaDoApp(caminho)
-                gravada.meta?.let { if (acesso.ops.sha256(caminho.irmao(EstruturaWiki.META)) != it.sha256) throw MudouForaDoApp(caminho) }
+                gravada.meta?.let { if (acesso.ops.sha256(caminho.irmao(Estrutura.META)) != it.sha256) throw MudouForaDoApp(caminho) }
                 val (novoCaminho, nomes) = acesso.itens.anexar(caminho, entradas)
                 mostrar(lerNota(acesso, novoCaminho, gravada.titulo).copy(editor = editor))
                 withContext(Dispatchers.Main) {
@@ -1199,7 +1199,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
     /** Documento salvo pela tela de compartilhamento. */
     fun abrirCaminho(texto: String) {
         val acesso = acesso ?: return
-        val caminho = try { CaminhoWiki.de(texto) } catch (_: IllegalArgumentException) { return }
+        val caminho = try { Caminho.de(texto) } catch (_: IllegalArgumentException) { return }
         noDisco {
             if (_estado.value.aberta?.editor != null) avisar("Salvei na caixa de entrada. Termine esta nota e abra a outra por lá.")
             else lerNota(acesso, caminho).let { nota -> _estado.update { it.copy(aberta = nota, visita = it.visita + 1) } }
@@ -1241,7 +1241,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
         noDisco {
             val modelo = Modelo(nota.detalhes.tipo, nome.trim().ifEmpty { nota.titulo }, nota.corpo)
             val base = NomeArquivo.slug(modelo.nome).ifEmpty { "modelo" }
-            val caminho = generateSequence(1) { it + 1 }.map { EstruturaWiki.TEMPLATES / if (it == 1) "$base.md" else "$base--$it.md" }
+            val caminho = generateSequence(1) { it + 1 }.map { Estrutura.TEMPLATES / if (it == 1) "$base.md" else "$base--$it.md" }
                 .first { acesso.ops.info(it) == null }
             acesso.escrita.gravarTexto(caminho, Modelos.escrever(modelo), Precondicao.NaoExiste)
             avisar("Modelo salvo. Ele aparece no botão +.")
@@ -1250,11 +1250,11 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Endereço de um anexo para abrir em outro aplicativo. */
-    suspend fun enderecoDe(caminho: CaminhoWiki): Uri? = withContext(Dispatchers.IO) {
+    suspend fun enderecoDe(caminho: Caminho): Uri? = withContext(Dispatchers.IO) {
         try { acesso?.ops?.uriDe(caminho) } catch (_: IOException) { null }
     }
 
-    fun caminhoRelativo(endereco: String): CaminhoWiki? {
+    fun caminhoRelativo(endereco: String): Caminho? {
         val base = _estado.value.aberta?.caminho?.pai ?: return null
         return try { resolver(base, Uri.decode(endereco.replace(RECORTE, ""))) } catch (_: IllegalArgumentException) { null }
     }
@@ -1270,7 +1270,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun lerModelos(acesso: Acesso): List<Modelo> = acesso.ops.listar(EstruturaWiki.TEMPLATES)
+    private fun lerModelos(acesso: Acesso): List<Modelo> = acesso.ops.listar(Estrutura.TEMPLATES)
         .filter { !it.ehPasta && it.caminho.extensao == "md" }
         .mapNotNull { try { Modelos.ler(it.caminho.nome, acesso.ops.lerTexto(it.caminho)) } catch (_: IOException) { null } }
 
@@ -1302,7 +1302,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private suspend fun extrair(acesso: Acesso, original: CaminhoWiki) {
+    private suspend fun extrair(acesso: Acesso, original: Caminho) {
         val copia = File(getApplication<Application>().cacheDir, "extracao/${original.nome}").apply { parentFile!!.mkdirs() }
         try {
             copia.outputStream().use { saida -> acesso.ops.abrirLeitura(original).use { it.copyTo(saida) } }
@@ -1373,7 +1373,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
     private fun backup(): Backup? {
         val acesso = acesso ?: return null
         val pasta = pastas.atual(Pasta.BACKUPS) ?: return null
-        // A trava é por arquivo: dá para continuar usando a wiki durante um backup longo.
+        // A trava é por arquivo: dá para continuar usando as notas durante um backup longo.
         return Backup(acesso.ops, acesso.escrita, ArquivosSaf(getApplication<Application>().contentResolver, pasta)) { acao ->
             runBlocking { umaPorVez.withLock { acao() } }
         }
@@ -1503,7 +1503,7 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
 
     fun mensagemVista() = _estado.update { it.copy(mensagem = null, desfazer = null) }
 
-    /** Uma vez por pasta da wiki, em silêncio. O que não terminar é tentado de novo na leitura seguinte. */
+    /** Uma vez por pasta das notas, em silêncio. O que não terminar é tentado de novo na leitura seguinte. */
     private fun corrigirItensSemArquivos(acesso: Acesso) {
         val correcoes = getApplication<Application>().getSharedPreferences("correcoes", android.content.Context.MODE_PRIVATE)
         val chave = "itens-sem-arquivos ${acesso.pasta}"
@@ -1514,21 +1514,21 @@ class WikiViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private fun recuperarGravacoes(acesso: Acesso): List<Problema> {
-        fun pastasDe(raiz: CaminhoWiki): List<CaminhoWiki> =
+        fun pastasDe(raiz: Caminho): List<Caminho> =
             listOf(raiz) + acesso.ops.listar(raiz).filter { it.ehPasta }.flatMap { pastasDe(it.caminho) }
-        return (listOf(EstruturaWiki.SISTEMA, EstruturaWiki.LOGS) +
-            listOf(EstruturaWiki.CAIXA_DE_ENTRADA, EstruturaWiki.ITENS, EstruturaWiki.NOTAS).flatMap(::pastasDe))
+        return (listOf(Estrutura.SISTEMA, Estrutura.LOGS) +
+            listOf(Estrutura.CAIXA_DE_ENTRADA, Estrutura.ITENS, Estrutura.NOTAS).flatMap(::pastasDe))
             .flatMap { acesso.escrita.recuperarPasta(it).entries }
             .filter { it.value == ResultadoRecuperacao.REQUER_ATENCAO }
             .map { Problema(it.key, "Gravação interrompida; os arquivos .tmp foram preservados para conferência") }
     }
 
-    private fun noDisco(aoTerminar: (EstadoWiki) -> EstadoWiki = { it }, acao: suspend () -> Unit): Job =
+    private fun noDisco(aoTerminar: (EstadoNotas) -> EstadoNotas = { it }, acao: suspend () -> Unit): Job =
         viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) { umaPorVez.withLock { acao() } }
             } catch (erro: SemPermissao) {
-                _estado.update { it.copy(pastaWiki = null) }
+                _estado.update { it.copy(pastaDasNotas = null) }
                 avisar(erro.message!!)
             } catch (_: MudouForaDoApp) {
                 if (_estado.value.aberta?.editor != null) _estado.update { it.copy(mudouPorFora = true) }

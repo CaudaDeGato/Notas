@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- O OCR roda no aparelho com o modelo incluído. Sem esta permissão, nada da wiki tem como sair pela rede. -->
+    <!-- O OCR roda no aparelho com o modelo incluído. Sem esta permissão, nada das notas tem como sair pela rede. -->
     <uses-permission android:name="android.permission.INTERNET" tools:node="remove" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Mantém o lembrete semanal depois de reiniciar o aparelho. -->
@@ -18,7 +18,7 @@
         android:label="@string/nome_app"
         android:supportsRtl="true"
         android:theme="@style/Tema.Notas">
-        <!-- `uiMode`: trocar de tema não recria a tela, o que a faria piscar e reler a wiki. O Compose troca as cores. -->
+        <!-- `uiMode`: trocar de tema não recria a tela, o que a faria piscar e reler a pasta das notas. O Compose troca as cores. -->
         <activity
             android:name=".PrincipalActivity"
             android:configChanges="uiMode"

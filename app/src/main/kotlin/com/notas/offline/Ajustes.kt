@@ -27,8 +27,8 @@ object Ajustes {
     var nomeDoApp by mutableStateOf(NomeDoApp.NOTAS)
         private set
 
-    /** O app abre na aba Wiki, e não na Entrada. */
-    var abrirNaWiki by mutableStateOf(false)
+    /** O app abre na aba Notas, e não na Entrada. */
+    var abrirNasNotas by mutableStateOf(false)
         private set
 
     /** O sumário sai da barra da nota e vai para o menu de três pontos. */
@@ -43,7 +43,7 @@ object Ajustes {
 
     fun carregar(contexto: Context) = preferencias(contexto).run {
         nomeDoApp = getString("nome", null).let { guardado -> NomeDoApp.entries.firstOrNull { it.name == guardado } } ?: NomeDoApp.NOTAS
-        abrirNaWiki = getBoolean("abrir_na_wiki", false)
+        abrirNasNotas = getBoolean("abrir_na_wiki", false)
         sumarioNoMenu = getBoolean("sumario_no_menu", false)
         riscarMarcados = getBoolean("riscar_marcados", false)
     }
@@ -53,9 +53,9 @@ object Ajustes {
         preferencias(contexto).edit().putString("nome", novo.name).apply()
     }
 
-    fun mudarAbertura(contexto: Context, naWiki: Boolean) {
-        abrirNaWiki = naWiki
-        preferencias(contexto).edit().putBoolean("abrir_na_wiki", naWiki).apply()
+    fun mudarAbertura(contexto: Context, nasNotas: Boolean) {
+        abrirNasNotas = nasNotas
+        preferencias(contexto).edit().putBoolean("abrir_na_wiki", nasNotas).apply()
     }
 
     fun mudarSumario(contexto: Context, noMenu: Boolean) {

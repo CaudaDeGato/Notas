@@ -13,10 +13,10 @@ sealed interface Precondicao {
     data class SemMudancaDesde(val sha256: String) : Precondicao
 }
 
-class MudouForaDoApp(val caminho: CaminhoWiki) :
+class MudouForaDoApp(val caminho: Caminho) :
     IOException("O arquivo mudou fora do app desde a leitura: $caminho")
 
-class GravacaoNaoConfere(caminho: CaminhoWiki) :
+class GravacaoNaoConfere(caminho: Caminho) :
     IOException("O conteúdo relido do disco não confere com o que foi gravado: $caminho")
 
 enum class ResultadoRecuperacao {
@@ -52,9 +52,9 @@ class EscritaAtomica(private val ops: OperacoesArquivo) {
     /** Grava e devolve o SHA-256 do novo conteúdo. */
     @Synchronized
     fun gravar(
-        caminho: CaminhoWiki, precondicao: Precondicao,
+        caminho: Caminho, precondicao: Precondicao,
         /** Conferência extra do arquivo pronto, ainda com nome temporário. Lançar uma exceção cancela a gravação. */
-        validar: (CaminhoWiki) -> Unit = {},
+        validar: (Caminho) -> Unit = {},
         escrever: (OutputStream) -> Unit,
     ): String {
         require(!caminho.ehRaiz && !ehTemporario(caminho.nome)) { "Destino inválido: $caminho" }
@@ -97,12 +97,12 @@ class EscritaAtomica(private val ops: OperacoesArquivo) {
         return esperado
     }
 
-    fun gravarTexto(caminho: CaminhoWiki, texto: String, precondicao: Precondicao): String =
+    fun gravarTexto(caminho: Caminho, texto: String, precondicao: Precondicao): String =
         gravar(caminho, precondicao) { it.write(texto.toByteArray(Charsets.UTF_8)) }
 
     /** Resolve uma gravação interrompida de [caminho], se houver. */
     @Synchronized
-    fun recuperar(caminho: CaminhoWiki): ResultadoRecuperacao {
+    fun recuperar(caminho: Caminho): ResultadoRecuperacao {
         val novo = caminho.irmao(caminho.nome + SUFIXO_NOVO)
         val antigo = caminho.irmao(caminho.nome + SUFIXO_ANTIGO)
         val temNovo = ops.info(novo) != null
@@ -137,14 +137,14 @@ class EscritaAtomica(private val ops: OperacoesArquivo) {
     }
 
     /** Recupera tudo o que ficou pendente em uma pasta (sem descer nas subpastas). */
-    fun recuperarPasta(pasta: CaminhoWiki): Map<CaminhoWiki, ResultadoRecuperacao> =
+    fun recuperarPasta(pasta: Caminho): Map<Caminho, ResultadoRecuperacao> =
         ops.listar(pasta)
             .filter { !it.ehPasta && ehTemporario(it.caminho.nome) }
             .map { it.caminho.irmao(nomeOriginal(it.caminho.nome)) }
             .distinct()
             .associateWith(::recuperar)
 
-    private fun conferir(caminho: CaminhoWiki, precondicao: Precondicao) {
+    private fun conferir(caminho: Caminho, precondicao: Precondicao) {
         val existe = ops.info(caminho) != null
         when (precondicao) {
             Precondicao.NaoExiste -> if (existe) throw ArquivoJaExiste(caminho)

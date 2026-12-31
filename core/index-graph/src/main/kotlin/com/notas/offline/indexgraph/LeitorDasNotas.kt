@@ -1,9 +1,9 @@
 package com.notas.offline.indexgraph
 
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.arquivos.Caminho
 import com.notas.offline.arquivos.EntradaArquivo
 import com.notas.offline.arquivos.EscritaAtomica
-import com.notas.offline.arquivos.EstruturaWiki
+import com.notas.offline.arquivos.Estrutura
 import com.notas.offline.arquivos.OperacoesArquivo
 import com.notas.offline.arquivos.lerTexto
 import java.io.IOException
@@ -13,9 +13,9 @@ enum class Area { CAIXA_DE_ENTRADA, ITENS, NOTAS, LIXEIRA }
 data class Documento(
     val area: Area,
     /** Pasta do item, ou o próprio arquivo em `notas/` e `caixa-de-entrada/`. */
-    val caminho: CaminhoWiki,
+    val caminho: Caminho,
     /** Arquivo de texto principal; nulo se for mídia solta ou item sem `nota.md`. */
-    val nota: CaminhoWiki?,
+    val nota: Caminho?,
     val id: IdEstavel?,
     val titulo: String,
     val tipo: String?,
@@ -39,7 +39,7 @@ data class Documento(
     val temPasta: Boolean get() = nota != null && nota != caminho
 }
 
-data class Problema(val caminho: CaminhoWiki, val descricao: String)
+data class Problema(val caminho: Caminho, val descricao: String)
 
 data class Catalogo(val documentos: List<Documento>, val problemas: List<Problema>) {
     private val porId: Map<IdEstavel, Documento> = buildMap {
@@ -64,18 +64,18 @@ private fun tituloDoNome(nome: String) =
     NomeArquivo.ler(nome).base.replace('-', ' ').trim().replaceFirstChar { it.uppercase() }.ifEmpty { nome }
 
 /** O título com que as listas mostram a nota do arquivo [nota], quando ela não tem `meta.json`. */
-fun tituloDaNota(nota: CaminhoWiki, conteudo: Frontmatter): String = conteudo.titulo()
-    ?: tituloDoNome(if (nota.nome == EstruturaWiki.NOTA && nota.partes.size > 2) nota.pai.nome else nota.nome.substringBeforeLast('.'))
+fun tituloDaNota(nota: Caminho, conteudo: Frontmatter): String = conteudo.titulo()
+    ?: tituloDoNome(if (nota.nome == Estrutura.NOTA && nota.partes.size > 2) nota.pai.nome else nota.nome.substringBeforeLast('.'))
 
-/** Lê a wiki inteira a partir dos arquivos. Somente leitura: nada é criado, movido ou corrigido aqui. */
-class LeitorDaWiki(private val ops: OperacoesArquivo) {
+/** Lê a pasta das notas inteira a partir dos arquivos. Somente leitura: nada é criado, movido ou corrigido aqui. */
+class LeitorDasNotas(private val ops: OperacoesArquivo) {
 
     fun ler(): Catalogo {
         val problemas = mutableListOf<Problema>()
         val documentos = buildList {
-            visiveis(EstruturaWiki.CAIXA_DE_ENTRADA).mapNotNullTo(this) { ler(Area.CAIXA_DE_ENTRADA, it, problemas) }
-            visiveis(EstruturaWiki.ITENS).mapNotNullTo(this) { ler(Area.ITENS, it, problemas) }
-            arquivosDe(EstruturaWiki.NOTAS).mapNotNullTo(this) { ler(Area.NOTAS, it, problemas) }
+            visiveis(Estrutura.CAIXA_DE_ENTRADA).mapNotNullTo(this) { ler(Area.CAIXA_DE_ENTRADA, it, problemas) }
+            visiveis(Estrutura.ITENS).mapNotNullTo(this) { ler(Area.ITENS, it, problemas) }
+            arquivosDe(Estrutura.NOTAS).mapNotNullTo(this) { ler(Area.NOTAS, it, problemas) }
         }
         val catalogo = Catalogo(documentos, problemas)
         documentos.forEach { doc ->
@@ -89,9 +89,9 @@ class LeitorDaWiki(private val ops: OperacoesArquivo) {
         val ignorados = mutableListOf<Problema>()
         fun descer(entrada: EntradaArquivo): List<Documento> {
             val filhos = if (entrada.ehPasta) visiveis(entrada.caminho) else return listOfNotNull(ler(Area.LIXEIRA, entrada, ignorados))
-            return if (filhos.any { it.caminho.nome == EstruturaWiki.NOTA || it.caminho.nome == EstruturaWiki.META }) listOfNotNull(ler(Area.LIXEIRA, entrada, ignorados)) else filhos.flatMap(::descer)
+            return if (filhos.any { it.caminho.nome == Estrutura.NOTA || it.caminho.nome == Estrutura.META }) listOfNotNull(ler(Area.LIXEIRA, entrada, ignorados)) else filhos.flatMap(::descer)
         }
-        return visiveis(EstruturaWiki.LIXEIRA).flatMap(::descer)
+        return visiveis(Estrutura.LIXEIRA).flatMap(::descer)
     }
 
     private fun diagnosticar(link: LinkInterno, catalogo: Catalogo): String? {
@@ -122,8 +122,8 @@ class LeitorDaWiki(private val ops: OperacoesArquivo) {
 
     private fun lerPasta(area: Area, pasta: EntradaArquivo, avisar: (String) -> Unit): Documento {
         val conteudo = visiveis(pasta.caminho)
-        val nota = conteudo.firstOrNull { !it.ehPasta && it.caminho.nome == EstruturaWiki.NOTA }
-        val arquivoMeta = conteudo.firstOrNull { !it.ehPasta && it.caminho.nome == EstruturaWiki.META }
+        val nota = conteudo.firstOrNull { !it.ehPasta && it.caminho.nome == Estrutura.NOTA }
+        val arquivoMeta = conteudo.firstOrNull { !it.ehPasta && it.caminho.nome == Estrutura.META }
         val metaLido = when (val leitura = arquivoMeta?.let { MetaJson.ler(ops.lerTexto(it.caminho)) }) {
             null -> null.also { avisar("Pasta sem meta.json") }
             is LeituraMeta.Invalida -> null.also { avisar(leitura.motivo) }
@@ -135,7 +135,7 @@ class LeitorDaWiki(private val ops: OperacoesArquivo) {
             if (divergencias.isNotEmpty()) avisar("nota.md e meta.json discordam em: ${divergencias.joinToString()}. Edite e salve a nota para igualar.")
             junto
         }
-        val originais = conteudo.filter { !it.ehPasta && it.caminho.nome != EstruturaWiki.NOTA && it.caminho.nome != EstruturaWiki.META }
+        val originais = conteudo.filter { !it.ehPasta && it.caminho.nome != Estrutura.NOTA && it.caminho.nome != Estrutura.META }
         return Documento(
             area = area,
             caminho = pasta.caminho,
@@ -149,8 +149,8 @@ class LeitorDaWiki(private val ops: OperacoesArquivo) {
             secoes = cabecalho?.let { secoes(it.corpo) }.orEmpty(),
             anexos = meta?.anexos.orEmpty(),
             texto = cabecalho?.corpo.orEmpty(),
-            textoExtraido = conteudo.firstOrNull { it.ehPasta && it.caminho.nome == EstruturaWiki.DERIVADOS }
-                ?.let { pasta -> ops.listar(pasta.caminho).firstOrNull { it.caminho.nome == EstruturaWiki.TEXTO_EXTRAIDO } }
+            textoExtraido = conteudo.firstOrNull { it.ehPasta && it.caminho.nome == Estrutura.DERIVADOS }
+                ?.let { pasta -> ops.listar(pasta.caminho).firstOrNull { it.caminho.nome == Estrutura.TEXTO_EXTRAIDO } }
                 ?.let { ops.lerTexto(it.caminho) }.orEmpty(),
             arquivos = originais.map { it.caminho.nome },
             textoDosArquivos = originais.filter { TipoDeArquivo.de(it.caminho.nome).temTexto }.joinToString("\n") { comecoDe(it.caminho) },
@@ -180,7 +180,7 @@ class LeitorDaWiki(private val ops: OperacoesArquivo) {
     }
 
     /** Um anexo que não abre não pode esconder a nota da busca. */
-    private fun comecoDe(arquivo: CaminhoWiki): String = try {
+    private fun comecoDe(arquivo: Caminho): String = try {
         ConteudoDeTexto.decodificar(ops.abrirLeitura(arquivo).use { it.readNBytes(ConteudoDeTexto.LIMITE_NA_BUSCA) })
     } catch (_: IOException) {
         ""
@@ -188,10 +188,10 @@ class LeitorDaWiki(private val ops: OperacoesArquivo) {
 
     private fun Frontmatter.id() = texto("id")?.let(IdEstavel::lerOuNulo)
 
-    private fun visiveis(pasta: CaminhoWiki) = ops.listar(pasta)
+    private fun visiveis(pasta: Caminho) = ops.listar(pasta)
         .filter { !it.caminho.nome.startsWith('.') && !EscritaAtomica.ehTemporario(it.caminho.nome) }
 
     /** `notas/` pode ter subpastas de organização criadas pelo usuário. */
-    private fun arquivosDe(pasta: CaminhoWiki): List<EntradaArquivo> =
+    private fun arquivosDe(pasta: Caminho): List<EntradaArquivo> =
         visiveis(pasta).flatMap { if (it.ehPasta) arquivosDe(it.caminho) else listOf(it) }
 }

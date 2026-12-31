@@ -1,6 +1,6 @@
 package com.notas.offline.indexgraph
 
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.arquivos.Caminho
 import kotlin.math.hypot
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 class BuscaEGrafoTest {
     private fun doc(caminho: String, titulo: String, texto: String = "", ocr: String = "", tipo: String? = null, tags: List<String> = emptyList(),
         arquivos: List<String> = emptyList(), campos: Map<String, String> = emptyMap(), area: Area = Area.NOTAS) = Documento(
-        area, CaminhoWiki.de(caminho), CaminhoWiki.de(caminho), IdEstavel.lerOuNulo("itm_" + caminho.filter { it in 'a'..'z' }.padEnd(4, 'x')), titulo, tipo, tags, 0,
+        area, Caminho.de(caminho), Caminho.de(caminho), IdEstavel.lerOuNulo("itm_" + caminho.filter { it in 'a'..'z' }.padEnd(4, 'x')), titulo, tipo, tags, 0,
         LeitorLinks.encontrar(texto), secoes(texto), emptyList(), campos, texto, ocr, arquivos,
     )
     private val bolo = doc("bolo", "Bolo de Fubá", "Misture o açúcar. Ver [[itm_cafe|Café]]", tipo = "receita", tags = listOf("Doce"))
@@ -133,7 +133,7 @@ class BuscaEGrafoTest {
 
     @Test fun `arquivos e texto extraido entram no mapa quando pedidos`() {
         val item = doc("itens/forno", "Forno", ocr = "=== guia.pdf ===\n[página 1]\num\n\n[página 2]\ndois", arquivos = listOf("guia.pdf", "video.mp4"), area = Area.ITENS)
-            .copy(nota = CaminhoWiki.de("itens/forno/nota.md"))
+            .copy(nota = Caminho.de("itens/forno/nota.md"))
         val catalogo = Catalogo(listOf(item, cafe), emptyList())
         assertEquals(2, Grafo.de(catalogo).nos.size)
         val grafo = Grafo.de(catalogo, comArquivos = true)

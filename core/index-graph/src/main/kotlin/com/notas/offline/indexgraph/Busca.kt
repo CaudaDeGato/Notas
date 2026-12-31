@@ -1,6 +1,6 @@
 package com.notas.offline.indexgraph
 
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.arquivos.Caminho
 import java.text.Normalizer
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
@@ -79,8 +79,8 @@ fun dobrar(texto: String): String = buildString(texto.length) {
     }
 }
 
-/** Busca em memória sobre o catálogo. É refeita a partir dos arquivos a cada leitura da wiki. */
-class Buscador(private val catalogo: Catalogo, private val emConflito: Set<CaminhoWiki> = emptySet()) {
+/** Busca em memória sobre o catálogo. É refeita a partir dos arquivos a cada leitura das notas. */
+class Buscador(private val catalogo: Catalogo, private val emConflito: Set<Caminho> = emptySet()) {
     private class Fonte(val origem: Origem, val texto: String) { val dobrado by lazy { dobrar(texto) } }
     private class Entrada(val doc: Documento) {
         val fontes = listOf(

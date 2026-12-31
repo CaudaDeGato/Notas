@@ -1,7 +1,7 @@
 package com.notas.offline.backup
 
 import com.notas.offline.arquivos.ArquivosEmDisco
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.arquivos.Caminho
 import com.notas.offline.arquivos.EscritaAtomica
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -22,25 +22,25 @@ import kotlin.test.assertTrue
 
 class BackupTest {
     private val tmp = Files.createTempDirectory("backup").toFile()
-    private val wiki = File(tmp, "wiki").apply { mkdir() }
+    private val pastaDasNotas = File(tmp, "notas").apply { mkdir() }
     private val pasta = File(tmp, "backups").apply { mkdir() }
-    private val ops = ArquivosEmDisco(wiki)
+    private val ops = ArquivosEmDisco(pastaDasNotas)
     private val backup = Backup(ops, EscritaAtomica(ops), ArquivosEmDisco(pasta), Clock.fixed(Instant.parse("2026-12-20T12:00:00Z"), ZoneOffset.UTC))
 
     @AfterTest fun limpar() { tmp.deleteRecursively() }
 
-    private fun por(caminho: String, texto: String) = File(wiki, caminho).apply { parentFile.mkdirs() }.writeText(texto)
-    private fun ler(caminho: String) = File(wiki, caminho).readText()
+    private fun por(caminho: String, texto: String) = File(pastaDasNotas, caminho).apply { parentFile.mkdirs() }.writeText(texto)
+    private fun ler(caminho: String) = File(pastaDasNotas, caminho).readText()
     private fun encher() {
         por("notas/pão de queijo.md", "acentuação")
         por("itens/geladeira/nota.md", "nota")
         por("itens/geladeira/derivados/ocr.txt", "ocr")
         por("_sistema/indice.json", "{}")
-        File(wiki, "lixeira").mkdir()
+        File(pastaDasNotas, "lixeira").mkdir()
     }
 
     /** Refaz o .zip trocando o conteúdo de alguns arquivos; `null` tira o arquivo. */
-    private fun adulterado(origem: CaminhoWiki, mudar: (String, ByteArray) -> ByteArray?): ByteArray {
+    private fun adulterado(origem: Caminho, mudar: (String, ByteArray) -> ByteArray?): ByteArray {
         val saida = ByteArrayOutputStream()
         ZipOutputStream(saida).use { zip ->
             ZipFile(File(pasta, origem.texto)).use { lido ->
@@ -56,7 +56,7 @@ class BackupTest {
         encher()
         por("notas/x.md.wiki-novo.tmp", "pela metade")
         File(pasta, "notas-backup--2026-12-19.zip.wiki-novo.tmp").writeText("interrompido")
-        File(pasta, "wiki-backup--2026-12-18.zip").writeText("nome antigo") // fica na pasta, mas não entra na lista
+        File(pasta, "outro-backup--2026-12-18.zip").writeText("nome antigo") // fica na pasta, mas não entra na lista
         var ultimo = 0 to 0
         assertEquals("notas-backup--2026-12-20.zip", backup.criar { feitos, total -> ultimo = feitos to total }.texto)
         assertEquals(4 to 4, ultimo)
@@ -76,20 +76,20 @@ class BackupTest {
         assertEquals(0, conferencia.waitFor(), resposta)
     }
 
-    @Test fun `restaurar guarda a versao atual e mantem o que so existe na wiki`() {
+    @Test fun `restaurar guarda a versao atual e mantem o que so existe na pasta das notas`() {
         encher()
         val feito = backup.criar()
         por("itens/geladeira/nota.md", "mudou depois")
-        File(wiki, "notas/pão de queijo.md").delete()
-        por("notas/nova.md", "só na wiki")
+        File(pastaDasNotas, "notas/pão de queijo.md").delete()
+        por("notas/nova.md", "só na pasta das notas")
         por("_sistema/indice.json", "índice atual")
         val conferencia = backup.conferir(feito)
         assertTrue(conferencia.tudoConfere)
         val resumo = backup.restaurar(conferencia.integros) { backup.abrir(feito) }
-        assertEquals(Restaurados(1, 1, 1, CaminhoWiki.de("lixeira/restauracao--2026-12-20")), resumo)
+        assertEquals(Restaurados(1, 1, 1, Caminho.de("lixeira/restauracao--2026-12-20")), resumo)
         assertEquals("nota", ler("itens/geladeira/nota.md"))
         assertEquals("acentuação", ler("notas/pão de queijo.md"))
-        assertEquals("só na wiki", ler("notas/nova.md"))
+        assertEquals("só na pasta das notas", ler("notas/nova.md"))
         assertEquals("índice atual", ler("_sistema/indice.json"))
         assertEquals("mudou depois", ler("lixeira/restauracao--2026-12-20/itens/geladeira/nota.md"))
     }

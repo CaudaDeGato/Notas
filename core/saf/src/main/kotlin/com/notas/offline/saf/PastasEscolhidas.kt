@@ -6,7 +6,7 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.content.edit
 
-enum class Pasta(internal val chave: String) { WIKI("pasta_wiki"), BACKUPS("pasta_backups") }
+enum class Pasta(internal val chave: String) { NOTAS("pasta_wiki"), BACKUPS("pasta_backups") }
 
 enum class RecusaPasta { SEM_PERMISSAO, UMA_DENTRO_DA_OUTRA }
 

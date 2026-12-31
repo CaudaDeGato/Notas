@@ -69,7 +69,7 @@ object NotaEmTexto {
         }
     }
 
-    // Um link para um arquivo da wiki não serve para quem recebe.
+    // Um link para um arquivo das notas não serve para quem recebe.
     private fun comEndereco(texto: String, destino: String) = if (Regex("https?://.+").matches(destino)) "$texto ($destino)" else texto
 
     /** `*negrito*` com um asterisco só é o que os aplicativos de mensagem entendem. */

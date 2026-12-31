@@ -2,9 +2,9 @@ package com.notas.offline.syncreconcile
 
 import com.notas.offline.arquivos.ArquivosEmDisco
 import com.notas.offline.arquivos.EscritaAtomica
-import com.notas.offline.arquivos.EstruturaWiki
+import com.notas.offline.arquivos.Estrutura
 import com.notas.offline.arquivos.MudouForaDoApp
-import com.notas.offline.indexgraph.LeitorDaWiki
+import com.notas.offline.indexgraph.LeitorDasNotas
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.time.Clock
@@ -26,7 +26,7 @@ class ReconciliadorTest {
 
     private fun arquivo(caminho: String) = File(raiz, caminho)
     private fun por(caminho: String, texto: String) = arquivo(caminho).run { parentFile.mkdirs(); writeText(texto) }
-    private fun varrer() = motor.varrer(LeitorDaWiki(ops).ler())
+    private fun varrer() = motor.varrer(LeitorDasNotas(ops).ler())
     private fun mover(de: String, para: String) =
         assertTrue(arquivo(para).run { parentFile.mkdirs(); arquivo(de).renameTo(this) })
     private fun log() = arquivo("_sistema/logs/reconciliacao--2026-12-23.jsonl").readLines()
@@ -36,14 +36,14 @@ class ReconciliadorTest {
     private fun conteudos() = raiz.walk().filter { it.isFile && "_sistema" !in it.path }.map { it.readText() }.toSet()
 
     @BeforeTest fun preparar() {
-        EstruturaWiki.garantir(ops)
+        Estrutura.garantir(ops)
         por("itens/geladeira--2026-03-10/meta.json", """{"id":"itm_gela","titulo":"Geladeira","ultimo_nome_conhecido":"geladeira--2026-03-10","privado":"?","x":1}""")
         por("itens/geladeira--2026-03-10/nota.md", "# Geladeira\n")
         por("itens/geladeira--2026-03-10/manual.pdf", "pdf")
         por("notas/bolo.md", "---\nid: itm_bolo\n---\n# Bolo\novos\n")
     }
 
-    @Test fun `wiki em ordem nao gera pendencias nem escritas`() {
+    @Test fun `pasta em ordem nao gera pendencias nem escritas`() {
         assertEquals(Pendencias(), varrer())
         val antes = raiz.walk().filter { it.isFile }.associate { it.path to it.lastModified() }
         assertEquals(Pendencias(), varrer())

@@ -28,8 +28,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.notas.offline.EstadoWiki
-import com.notas.offline.WikiViewModel
+import com.notas.offline.EstadoNotas
+import com.notas.offline.NotasViewModel
 import com.notas.offline.editorreader.PainelComLista
 import com.notas.offline.indexgraph.TagUsada
 import com.notas.offline.indexgraph.Tags
@@ -37,7 +37,7 @@ import com.notas.offline.indexgraph.Tags
 private class Troca(val de: List<String>, val para: String?)
 
 @Composable
-fun TelaTags(estado: EstadoWiki, modelo: WikiViewModel, verDocumentos: (String) -> Unit) {
+fun TelaTags(estado: EstadoNotas, modelo: NotasViewModel, verDocumentos: (String) -> Unit) {
     val tags = remember(estado.catalogo) { Tags.contar(estado.catalogo.documentos) }
     val parecidas = remember(tags) { Tags.parecidas(tags) }
     var escolhida by rememberSaveable { mutableStateOf<String?>(null) }

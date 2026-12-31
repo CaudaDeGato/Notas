@@ -1,11 +1,11 @@
 package com.notas.offline.captureocr
 
 import com.notas.offline.arquivos.ArquivosEmDisco
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.arquivos.Caminho
 import com.notas.offline.arquivos.EscritaAtomica
-import com.notas.offline.arquivos.EstruturaWiki
+import com.notas.offline.arquivos.Estrutura
 import com.notas.offline.arquivos.OperacoesArquivo
-import com.notas.offline.indexgraph.LeitorDaWiki
+import com.notas.offline.indexgraph.LeitorDasNotas
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,14 +23,14 @@ class ItensSemArquivosTest {
     private val disco by lazy { ArquivosEmDisco(raiz) }
     private fun corretor(ops: OperacoesArquivo = disco) = ItensSemArquivos(ops, EscritaAtomica(ops))
 
-    @Before fun preparar() = EstruturaWiki.garantir(disco)
+    @Before fun preparar() = Estrutura.garantir(disco)
 
     private fun item(nome: String, nota: String, meta: String) = File(raiz, "itens/$nome").apply { mkdirs() }.also {
         File(it, "nota.md").writeText(nota)
         File(it, "meta.json").writeText(meta)
     }
     private fun ler(caminho: String) = File(raiz, caminho).readText()
-    private fun documentos() = LeitorDaWiki(disco).ler().also { assertEquals(emptyList<Any>(), it.problemas) }.documentos
+    private fun documentos() = LeitorDasNotas(disco).ler().also { assertEquals(emptyList<Any>(), it.problemas) }.documentos
 
     private fun itemEditado() = item(
         "bolo", "---\ncor: azul\n---\n![x](../../notas/bolo.jpg) e [y](../forno/nota.md)",
@@ -88,7 +88,7 @@ class ItensSemArquivosTest {
 
     @Test fun `nota em uso espera a proxima vez`() {
         itemEditado()
-        assertFalse(corretor().corrigir(setOf(CaminhoWiki.de("itens/bolo/nota.md"))))
+        assertFalse(corretor().corrigir(setOf(Caminho.de("itens/bolo/nota.md"))))
         assertTrue(File(raiz, "itens/bolo/nota.md").exists())
         assertTrue(corretor().corrigir())
         conferirEditado()
@@ -115,10 +115,10 @@ class ItensSemArquivosTest {
         private var feitas = 0
         val caiu get() = feitas > em
         private fun <T> mudar(acao: () -> T): T = if (feitas++ >= em) throw IOException("queda") else acao()
-        override fun criar(caminho: CaminhoWiki, escrever: (OutputStream) -> Unit) = mudar { disco.criar(caminho, escrever) }
-        override fun criarPasta(caminho: CaminhoWiki) = mudar { disco.criarPasta(caminho) }
-        override fun renomear(caminho: CaminhoWiki, novoNome: String) = mudar { disco.renomear(caminho, novoNome) }
-        override fun mover(caminho: CaminhoWiki, novaPasta: CaminhoWiki) = mudar { disco.mover(caminho, novaPasta) }
-        override fun excluirArquivo(caminho: CaminhoWiki) = mudar { disco.excluirArquivo(caminho) }
+        override fun criar(caminho: Caminho, escrever: (OutputStream) -> Unit) = mudar { disco.criar(caminho, escrever) }
+        override fun criarPasta(caminho: Caminho) = mudar { disco.criarPasta(caminho) }
+        override fun renomear(caminho: Caminho, novoNome: String) = mudar { disco.renomear(caminho, novoNome) }
+        override fun mover(caminho: Caminho, novaPasta: Caminho) = mudar { disco.mover(caminho, novaPasta) }
+        override fun excluirArquivo(caminho: Caminho) = mudar { disco.excluirArquivo(caminho) }
     }
 }

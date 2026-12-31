@@ -46,7 +46,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import com.notas.offline.arquivos.ArquivoJaExiste
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.arquivos.Caminho
 import com.notas.offline.captureocr.Entrada
 import com.notas.offline.captureocr.Reconhecedor
 import com.notas.offline.editorreader.ItemDeMenu
@@ -81,7 +81,7 @@ class AppTest {
     @get:Rule val tmp = TemporaryFolder()
     @get:Rule val tela = createEmptyComposeRule()
     private val contexto: Context = ApplicationProvider.getApplicationContext()
-    private val wiki get() = File(tmp.root, "Wiki")
+    private val pastaDasNotas get() = File(tmp.root, "Notas")
 
     private fun arvore(pasta: String): Uri = DocumentsContract.buildTreeDocumentUri(AUTORIDADE, "primary:$pasta")
 
@@ -98,7 +98,7 @@ class AppTest {
         Disco.criarFolhas = { FolhasEmImagem() }
         // O FileProvider guarda as pastas do primeiro teste, e cada teste tem as suas.
         (androidx.core.content.FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }.get(null) as MutableMap<*, *>).clear()
-        wiki.mkdir()
+        pastaDasNotas.mkdir()
         ProvedorFalso.raiz = tmp.root
         Robolectric.buildContentProvider(ProvedorFalso::class.java).create(ProviderInfo().apply {
             authority = AUTORIDADE
@@ -110,17 +110,17 @@ class AppTest {
     }
 
     /** O app abre na Entrada; quase todos os testes usam a lista completa. */
-    private fun abrirApp(naWiki: Boolean = true): ActivityScenario<PrincipalActivity> = ActivityScenario.launch(PrincipalActivity::class.java).onActivity {
-        modelo(it).escolherPasta(Pasta.WIKI, arvore("Wiki"))
+    private fun abrirApp(nasNotas: Boolean = true): ActivityScenario<PrincipalActivity> = ActivityScenario.launch(PrincipalActivity::class.java).onActivity {
+        modelo(it).escolherPasta(Pasta.NOTAS, arvore("Notas"))
     }.also { cenario ->
-        if (naWiki) {
+        if (nasNotas) {
             esperar("Entrada")
             aba("Notas")
             cenario.onActivity { modelo(it).chip = "" }
         }
     }
 
-    private fun modelo(atividade: PrincipalActivity) = ViewModelProvider(atividade)[WikiViewModel::class.java]
+    private fun modelo(atividade: PrincipalActivity) = ViewModelProvider(atividade)[NotasViewModel::class.java]
     private fun campo(i: Int) = tela.onAllNodes(hasSetTextAction())[i]
     private fun aba(nome: String) = tela.onNode(hasText(nome) and isSelectable()).performClick()
     /** Espera a tela chegar: no Mural, o texto da nota já aparece no cartão, antes de ela abrir. */
@@ -132,8 +132,8 @@ class AppTest {
     /** O que a pessoa escreveu no título não pode sumir quando o Android encerra o app no meio da edição. */
     @Test fun `titulo novo sobrevive ao rascunho recuperado`() {
         for (comTexto in listOf(false, true)) {
-            File(wiki, "notas").mkdirs()
-            val arquivo = File(wiki, "notas/horta.md").apply { writeText("---\nid: itm_horta1\ntitulo: Horta\n---\nPlantar em março") }
+            File(pastaDasNotas, "notas").mkdirs()
+            val arquivo = File(pastaDasNotas, "notas/horta.md").apply { writeText("---\nid: itm_horta1\ntitulo: Horta\n---\nPlantar em março") }
             abrirApp().use {
                 esperar("Horta")
                 tela.onNodeWithText("Horta").performClick()
@@ -155,7 +155,7 @@ class AppTest {
     }
 
     @Test fun `titulo ao abrir o que foi compartilhado, fixar na entrada e menu da lixeira`() {
-        fun nota(caminho: String, id: String, titulo: String, minuto: Int) = File(wiki, caminho).apply {
+        fun nota(caminho: String, id: String, titulo: String, minuto: Int) = File(pastaDasNotas, caminho).apply {
             parentFile!!.mkdirs()
             writeText("---\nid: $id\ntitulo: $titulo\n---\nTexto de $titulo")
             setLastModified(1_700_000_000_000 + minuto * 60_000)
@@ -163,7 +163,7 @@ class AppTest {
         nota("caixa-de-entrada/pao--2026-12-31.md", "itm_pao1", "Pão caseiro", 1)
         nota("caixa-de-entrada/cola.md", "itm_cola1", "Cola branca", 5)
         nota("lixeira/velha.md", "itm_velha1", "Conta antiga", 2)
-        abrirApp(naWiki = false).use { cenario ->
+        abrirApp(nasNotas = false).use { cenario ->
             fun titulos() = mutableListOf<String>().also { lista -> cenario.onActivity { a -> modelo(a).estado.value.entrada.mapTo(lista) { it.titulo } } }.toList()
             esperar("Cola branca")
             assertEquals(listOf("Cola branca", "Pão caseiro"), titulos())
@@ -182,19 +182,29 @@ class AppTest {
         }
     }
 
+    @Test fun `toda pasta escolhida fica fora da galeria`() {
+        File(tmp.root, "Outra").mkdir()
+        abrirApp(nasNotas = false).use { cenario ->
+            tela.waitUntil(10_000) { File(pastaDasNotas, ".nomedia").isFile }
+            cenario.onActivity { modelo(it).escolherPasta(Pasta.NOTAS, arvore("Outra")) }
+            tela.waitUntil(10_000) { File(tmp.root, "Outra/.nomedia").isFile }
+            assertEquals(0L, File(tmp.root, "Outra/.nomedia").length())
+        }
+    }
+
     @Test fun `avisos dizem de quantas notas falam`() {
-        File(wiki, "caixa-de-entrada").mkdirs()
-        for (i in 1..3) File(wiki, "caixa-de-entrada/n$i.md").writeText("---\nid: itm_n$i\ntitulo: Nota $i\n---\ntexto")
-        abrirApp(naWiki = false).use { cenario ->
+        File(pastaDasNotas, "caixa-de-entrada").mkdirs()
+        for (i in 1..3) File(pastaDasNotas, "caixa-de-entrada/n$i.md").writeText("---\nid: itm_n$i\ntitulo: Nota $i\n---\ntexto")
+        abrirApp(nasNotas = false).use { cenario ->
             esperar("Nota 1")
-            fun aviso(esperado: String, acao: (com.notas.offline.WikiViewModel) -> Unit) {
+            fun aviso(esperado: String, acao: (com.notas.offline.NotasViewModel) -> Unit) {
                 cenario.onActivity { acao(modelo(it)) }
                 var visto: String? = null
                 tela.waitUntil(10_000) { cenario.onActivity { visto = modelo(it).estado.value.mensagem }; visto == esperado }
             }
-            fun marcar(m: com.notas.offline.WikiViewModel, n: Int) = m.estado.value.entrada.take(n).forEach { m.marcar(it.caminho) }
+            fun marcar(m: com.notas.offline.NotasViewModel, n: Int) = m.estado.value.entrada.take(n).forEach { m.marcar(it.caminho) }
             aviso("3 notas receberam #casa.") { marcar(it, 3); it.marcarSelecao(listOf("casa")) }
-            tela.waitUntil(10_000) { (1..3).all { "casa" in File(wiki, "caixa-de-entrada/n$it.md").readText() } }
+            tela.waitUntil(10_000) { (1..3).all { "casa" in File(pastaDasNotas, "caixa-de-entrada/n$it.md").readText() } }
             aviso("1 nota foi para a lixeira.") { marcar(it, 1); it.selecaoParaLixeira() }
             tela.waitUntil(10_000) { var n = 0; cenario.onActivity { n = modelo(it).estado.value.entrada.size }; n == 2 }
             aviso("2 notas saíram da caixa de entrada.") { marcar(it, 2); it.tirarSelecaoDaEntrada() }
@@ -202,8 +212,8 @@ class AppTest {
     }
 
     @Test fun `criar, reler, editar e proteger de edicao externa`() {
-        File(wiki, "notas").mkdir()
-        File(wiki, "notas/compras.md").writeText("""
+        File(pastaDasNotas, "notas").mkdir()
+        File(pastaDasNotas, "notas/compras.md").writeText("""
             # Compras
             Texto com **negrito**, *itálico*, ~~tachado~~, `código` e [site](https://exemplo.com).
             - [ ] leite
@@ -226,7 +236,7 @@ class AppTest {
         abrirApp().use {
             esperar("Compras")
             foto("1-inicio")
-            assertTrue(File(wiki, "_sistema/templates").isDirectory)
+            assertTrue(File(pastaDasNotas, "_sistema/templates").isDirectory)
 
             novaNota()
             campo(0).performTextInput("Pão de queijo")
@@ -249,9 +259,9 @@ class AppTest {
             foto("3-previa")
             tela.onNodeWithText("Salvar").performClick()
             esperar("Editar", descricao = true)
-            val arquivo = File(wiki, "caixa-de-entrada").listFiles()!!.single()
+            val arquivo = File(pastaDasNotas, "caixa-de-entrada").listFiles()!!.single()
             assertTrue(arquivo.name, arquivo.name.matches(Regex("pao-de-queijo--\\d{4}-\\d{2}-\\d{2}\\.md")))
-            val id = Regex("id: (itm_\\w{26})").find(File(wiki, "notas/compras.md").readText())!!.groupValues[1]
+            val id = Regex("id: (itm_\\w{26})").find(File(pastaDasNotas, "notas/compras.md").readText())!!.groupValues[1]
             val texto = arquivo.readText()
             assertTrue(texto, texto.matches(Regex("(?s)---\nid: itm_\\w{26}\ntitulo: Pão de queijo\n---\n## Preparo\n- misturar\n- assar 30 min\n.*")))
             assertTrue(texto, "[[$id|Compras]]" in texto)
@@ -276,14 +286,14 @@ class AppTest {
             foto("4-leitura")
             tocar("leite")
             // Durante a troca atômica o arquivo fica sem o nome final por um instante.
-            tela.waitUntil(10_000) { runCatching { "- [x] leite" in File(wiki, "notas/compras.md").readText() }.getOrDefault(false) }
+            tela.waitUntil(10_000) { runCatching { "- [x] leite" in File(pastaDasNotas, "notas/compras.md").readText() }.getOrDefault(false) }
         }
     }
 
     @Test @Config(qualifiers = "w411dp-h15900dp-xhdpi")
     fun `colinha mostra todos os exemplos`() {
         abrirApp().use {
-            tela.waitUntil(10_000) { File(wiki, "_sistema/indice.json").exists() }
+            tela.waitUntil(10_000) { File(pastaDasNotas, "_sistema/indice.json").exists() }
             novaNota()
             tocar("Colinha de Markdown")
             esperar("Negrito e itálico")
@@ -305,7 +315,7 @@ class AppTest {
 
     @Test fun `colinha fecha o teclado e tem busca`() {
         abrirApp().use {
-            tela.waitUntil(10_000) { File(wiki, "_sistema/indice.json").exists() }
+            tela.waitUntil(10_000) { File(pastaDasNotas, "_sistema/indice.json").exists() }
             novaNota()
             campo(1).performTextInput("Antes\n\n&nbsp;\n\nDepois")
             tela.onNode(isFocused()).assertExists()
@@ -329,12 +339,12 @@ class AppTest {
     }
 
     private fun notaLonga() {
-        File(wiki, "notas").mkdir()
-        File(wiki, "notas/viagem.md").writeText(
+        File(pastaDasNotas, "notas").mkdir()
+        File(pastaDasNotas, "notas/viagem.md").writeText(
             "---\nid: itm_viagem\ntitulo: $TITULO_LONGO\ntags: [viagem, família, minas]\n---\nQuatro dias entre Ouro Preto e Tiradentes.\n\n" +
                 (1..6).joinToString("\n\n") { "${"#".repeat(it)} Nível $it\n" + "Sexta em Ouro Preto, com almoço no centro. ".repeat(8) } + "\n\nFim do texto",
         )
-        File(wiki, "notas/planos.md").writeText("---\nid: itm_planos\ntitulo: Planos\n---\nVer [[itm_viagem|Viagem]]")
+        File(pastaDasNotas, "notas/planos.md").writeText("---\nid: itm_planos\ntitulo: Planos\n---\nVer [[itm_viagem|Viagem]]")
     }
 
     @Test fun `titulo inteiro no alto, uma linha ao rolar, e tags no fim`() {
@@ -427,7 +437,7 @@ class AppTest {
 
     @Test fun `segurar um botao mostra o nome e nao aciona`() {
         abrirApp().use {
-            tela.waitUntil(10_000) { File(wiki, "_sistema/indice.json").exists() }
+            tela.waitUntil(10_000) { File(pastaDasNotas, "_sistema/indice.json").exists() }
             novaNota()
             campo(1).performTextInput("palavra")
             tela.mainClock.autoAdvance = false
@@ -447,7 +457,7 @@ class AppTest {
 
     @Test fun `botoes novos da barra`() {
         abrirApp().use {
-            tela.waitUntil(10_000) { File(wiki, "_sistema/indice.json").exists() }
+            tela.waitUntil(10_000) { File(pastaDasNotas, "_sistema/indice.json").exists() }
             novaNota()
             campo(1).performTextInput("25 m")
             tela.onNodeWithContentDescription("Símbolos").performScrollTo().performClick()
@@ -468,8 +478,8 @@ class AppTest {
     }
 
     private fun notaComCores() {
-        File(wiki, "notas").mkdir()
-        File(wiki, "notas/reforma.md").writeText(
+        File(pastaDasNotas, "notas").mkdir()
+        File(pastaDasNotas, "notas/reforma.md").writeText(
             "---\nid: itm_reforma\ntitulo: Reforma da sala\ntags: [casa]\n---\nA parede principal fica em #2D9E44 e as outras em #F4F1EA, para a sala parecer maior.\n\n" +
                 "# Principal: #1A73E9\n- Porta: **#DC3546**\n- Rodapé: #FFF\n- Pedido #123 e `#FFF` e [#D63384](https://exemplo.com)\n\n| Nome | Código |\n|---|---|\n| Turquesa | #00887A |\n| Preto | #000000 |",
         )
@@ -494,8 +504,8 @@ class AppTest {
     }
 
     @Test fun `tocar no chip copia o codigo como esta escrito`() {
-        File(wiki, "notas").mkdir()
-        File(wiki, "notas/cores.md").writeText("---\nid: itm_cores\ntitulo: Cores\n---\nPorta #2D9E44\n\nTeto rgb(26, 115, 233)\n\nPiso hsl(17, 87%, 52%) e cmyk(0%, 76%, 68%, 14%)")
+        File(pastaDasNotas, "notas").mkdir()
+        File(pastaDasNotas, "notas/cores.md").writeText("---\nid: itm_cores\ntitulo: Cores\n---\nPorta #2D9E44\n\nTeto rgb(26, 115, 233)\n\nPiso hsl(17, 87%, 52%) e cmyk(0%, 76%, 68%, 14%)")
         abrirApp().use {
             esperar("Cores")
             tela.onNodeWithText("Cores").performClick()
@@ -512,9 +522,9 @@ class AppTest {
     }
 
     @Test fun `botoes da nota copiam, abrem site e abrem outra nota`() {
-        File(wiki, "notas").mkdir()
-        File(wiki, "notas/bolo.md").writeText("---\nid: itm_bolo1\ntitulo: Bolo de fubá\n---\nMisture tudo.")
-        File(wiki, "notas/casa.md").writeText(
+        File(pastaDasNotas, "notas").mkdir()
+        File(pastaDasNotas, "notas/bolo.md").writeText("---\nid: itm_bolo1\ntitulo: Bolo de fubá\n---\nMisture tudo.")
+        File(pastaDasNotas, "notas/casa.md").writeText(
             "---\nid: itm_casa1\ntitulo: Casa\n---\n## Visitas\n&bcopiar; casa2026 | Senha do Wi-Fi\n&bcopiar; 1234 | Portão\n\n&blink; exemplo.com | Abrir o site\n\n" +
                 "Para o lanche:\n&bnota; [[itm_bolo1|Bolo de fubá]] | Ver a receita\n\n&bnota; [[itm_sumiu|Sumiu]]\n\n&bcopiar;",
         )
@@ -553,23 +563,23 @@ class AppTest {
     }
 
     private fun notasComFoto() {
-        val item = File(wiki, "itens/bolo--2026-12-01").apply { mkdirs() }
+        val item = File(pastaDasNotas, "itens/bolo--2026-12-01").apply { mkdirs() }
         File(item, "nota.md").writeText("![bolo](bolo.png)\n\nBolo de domingo, com cobertura.\n\n- [ ] assar\n- [ ] cobrir")
         File(item, "meta.json").writeText("""{"esquema":1,"id":"itm_bolo1","titulo":"Bolo de cenoura","anexos":[{"id":"att_bolo1","arquivo":"bolo.png","largura":400,"altura":300}]}""")
         imagem(File(item, "bolo.png"), 400, 300, 0xFFEF6C1A.toInt())
-        File(wiki, "notas").mkdir()
-        repeat(14) { File(wiki, "notas/n$it.md").writeText("---\ntitulo: Nota ${'a' + it}\n---\nTexto curto da nota ${'a' + it}.") }
+        File(pastaDasNotas, "notas").mkdir()
+        repeat(14) { File(pastaDasNotas, "notas/n$it.md").writeText("---\ntitulo: Nota ${'a' + it}\n---\nTexto curto da nota ${'a' + it}.") }
         // A lista abre pelas mais recentes. Com a data fixa, a ordem não depende de quão rápido os arquivos foram gravados.
         val agora = System.currentTimeMillis()
         File(item, "nota.md").setLastModified(agora)
-        repeat(14) { File(wiki, "notas/n$it.md").setLastModified(agora - 60_000L * (it + 1)) }
+        repeat(14) { File(pastaDasNotas, "notas/n$it.md").setLastModified(agora - 60_000L * (it + 1)) }
     }
 
     @Test fun `cartao se expande ate a nota e volta, e a lista fica onde estava`() {
         notasComFoto()
         abrirApp().use { cenario ->
             esperar("Bolo de cenoura")
-            cenario.onActivity { modelo(it).ordenarPor(Ordem.NOME); modelo(it).verWikiComo(Visualizacao.CARTOES) }
+            cenario.onActivity { modelo(it).ordenarPor(Ordem.NOME); modelo(it).verNotasComo(Visualizacao.CARTOES) }
             tela.waitForIdle()
             fun abrirNota(titulo: String, texto: String, nome: String) {
                 tela.onNodeWithText(titulo).assertIsDisplayed()
@@ -586,7 +596,7 @@ class AppTest {
                 tela.onNodeWithContentDescription("Editar").assertDoesNotExist()
             }
             abrirNota("Bolo de cenoura", "Bolo de domingo", "92-cartao")
-            cenario.onActivity { modelo(it).verWikiComo(Visualizacao.LISTA) }
+            cenario.onActivity { modelo(it).verNotasComo(Visualizacao.LISTA) }
             tela.waitForIdle()
             abrirNota("Bolo de cenoura", "Bolo de domingo", "93-lista")
             val lista = tela.onNode(androidx.compose.ui.test.hasScrollToIndexAction())
@@ -682,7 +692,7 @@ class AppTest {
 
     @Test fun `marca aparece no toque e volta se a gravacao falhar`() {
         notasComFoto()
-        val arquivo = File(wiki, "itens/bolo--2026-12-01/nota.md")
+        val arquivo = File(pastaDasNotas, "itens/bolo--2026-12-01/nota.md")
         abrirApp().use { cenario ->
             esperar("Bolo de cenoura")
             tela.onNodeWithText("Bolo de cenoura").performClick()
@@ -721,9 +731,9 @@ class AppTest {
     }
 
     @Test fun `titulo repetido some na leitura e continua no arquivo`() {
-        File(wiki, "notas").mkdir()
+        File(pastaDasNotas, "notas").mkdir()
         val texto = "# Medidas da sala\n\nParede da janela: 3,40 m\n\n- [ ] medir a porta\n\n## Sofá\nAté 2,10 m\n\n## Tomada\n32 cm"
-        File(wiki, "notas/sala.md").writeText(texto)
+        File(pastaDasNotas, "notas/sala.md").writeText(texto)
         abrirApp().use {
             esperar("Medidas da sala")
             tela.onNodeWithText("Medidas da sala").performClick()
@@ -745,7 +755,7 @@ class AppTest {
             // A linha da tarefa não muda por causa do título escondido.
             tocar("medir a porta")
             esperarNoArquivo("notas/sala.md", "- [x] medir a porta")
-            assertTrue(File(wiki, "notas/sala.md").readText().contains("# Medidas da sala\n"))
+            assertTrue(File(pastaDasNotas, "notas/sala.md").readText().contains("# Medidas da sala\n"))
             tocar("Editar")
             esperar("# Medidas da sala")
             tela.waitForIdle()
@@ -757,11 +767,11 @@ class AppTest {
     }
 
     @Test fun `visualizacoes, uma escolha por aba`() {
-        fun nota(caminho: String, texto: String) = File(wiki, caminho).apply { parentFile!!.mkdirs(); writeText(texto) }
+        fun nota(caminho: String, texto: String) = File(pastaDasNotas, caminho).apply { parentFile!!.mkdirs(); writeText(texto) }
         fun comFoto(pasta: String, id: String, titulo: String, largura: Int, altura: Int, cor: Int) {
             nota("$pasta/nota.md", "---\nid: $id\n---\nTexto da nota com foto")
             nota("$pasta/meta.json", """{"id":"$id","titulo":"$titulo","tipo":"receita"}""")
-            imagem(File(wiki, "$pasta/foto.png"), largura, altura, cor)
+            imagem(File(pastaDasNotas, "$pasta/foto.png"), largura, altura, cor)
         }
         comFoto("itens/bolo", "itm_bolo1", "Bolo de cenoura", 400, 300, 0xFFC8A078.toInt())
         comFoto("itens/pao", "itm_pao1", "Pão de queijo", 300, 400, 0xFFE0A840.toInt())
@@ -769,7 +779,7 @@ class AppTest {
         nota("notas/sala.md", "# Medidas da sala\n- [ ] Sofá")
         nota("notas/tv.md", "---\ntitulo: Televisão\ntipo: manual\ngarantia_ate: 2020-01-10\n---\nControle na gaveta")
         // Entre as primeiras, para estar na parte da grade que a tela mostra.
-        File(wiki, "notas/tv.md").setLastModified(System.currentTimeMillis() + 60_000)
+        File(pastaDasNotas, "notas/tv.md").setLastModified(System.currentTimeMillis() + 60_000)
         nota("_sistema/fixadas.json", """["itm_bolo1","itm_viagem1"]""")
         nota("caixa-de-entrada/ideia.md", "# Ideia\nTrês prateleiras")
         nota("caixa-de-entrada/fone.md", "# Telefone\nAtende aos sábados")
@@ -811,7 +821,7 @@ class AppTest {
             foto("67-mural")
             assertTrue(lugar("Ideia").x != lugar("Telefone").x)
             tela.onNodeWithText("Atende aos sábados").assertExists()
-            cenario.onActivity { assertEquals(Visualizacao.MURAL to Visualizacao.LISTA, modelo(it).run { visualDaEntrada to visualDaWiki }) }
+            cenario.onActivity { assertEquals(Visualizacao.MURAL to Visualizacao.LISTA, modelo(it).run { visualDaEntrada to visualDasNotas }) }
             aba("Ajustes")
             tela.onNodeWithContentDescription("Mudar a visualização").assertDoesNotExist()
         }
@@ -823,17 +833,17 @@ class AppTest {
     private fun lendo(cenario: ActivityScenario<PrincipalActivity>, sim: Boolean) {
         cenario.onActivity { a ->
             @Suppress("UNCHECKED_CAST")
-            val estado = WikiViewModel::class.java.getDeclaredField("_estado").apply { isAccessible = true }.get(modelo(a)) as kotlinx.coroutines.flow.MutableStateFlow<EstadoWiki>
+            val estado = NotasViewModel::class.java.getDeclaredField("_estado").apply { isAccessible = true }.get(modelo(a)) as kotlinx.coroutines.flow.MutableStateFlow<EstadoNotas>
             estado.value = estado.value.copy(lendo = sim)
         }
     }
 
     private fun abertura(nome: String) {
-        File(wiki, "notas").mkdir()
-        repeat(20) { File(wiki, "notas/n$it.md").writeText("# Nota $it") }
+        File(pastaDasNotas, "notas").mkdir()
+        repeat(20) { File(pastaDasNotas, "notas/n$it.md").writeText("# Nota $it") }
         abrirApp().use { cenario ->
             esperar("Buscar nas notas")
-            tela.waitUntil(10_000) { File(wiki, "_sistema/indice.json").exists() }
+            tela.waitUntil(10_000) { File(pastaDasNotas, "_sistema/indice.json").exists() }
             tela.waitUntil(10_000) { tela.onAllNodes(hasContentDescription("Lendo os arquivos")).fetchSemanticsNodes().isEmpty() }
             fun topoDaLista() = tela.onNodeWithText("Buscar nas notas").fetchSemanticsNode().positionInRoot.y
             fun carregando() = tela.onAllNodes(hasContentDescription("Lendo os arquivos")).fetchSemanticsNodes().isNotEmpty()
@@ -885,8 +895,8 @@ class AppTest {
     }
 
     @Test fun `rolar a barra de botoes nao mexe na nota`() {
-        File(wiki, "notas").mkdir()
-        File(wiki, "notas/planos.md").writeText("---\nid: itm_planos\ntitulo: $TITULO_LONGO\n---\nQuatro dias\n\n```\n${"uma linha de código bem comprida ".repeat(5)}\n```")
+        File(pastaDasNotas, "notas").mkdir()
+        File(pastaDasNotas, "notas/planos.md").writeText("---\nid: itm_planos\ntitulo: $TITULO_LONGO\n---\nQuatro dias\n\n```\n${"uma linha de código bem comprida ".repeat(5)}\n```")
         abrirApp().use {
             esperar(TITULO_LONGO)
             tela.onNodeWithText(TITULO_LONGO).performClick()
@@ -916,8 +926,8 @@ class AppTest {
     private fun notaEnorme() {
         // Falta aqui o serviço do Android que sugere o que selecionar.
         androidx.compose.foundation.ComposeFoundationFlags.isSmartSelectionEnabled = false
-        File(wiki, "notas").mkdir()
-        File(wiki, "notas/enorme.md").writeText("---\nid: itm_enorme\ntitulo: Enorme\n---\n" + (1..150).joinToString("\n\n") { "Parágrafo $it com algumas palavras inventadas para ocupar mais de uma linha na tela." })
+        File(pastaDasNotas, "notas").mkdir()
+        File(pastaDasNotas, "notas/enorme.md").writeText("---\nid: itm_enorme\ntitulo: Enorme\n---\n" + (1..150).joinToString("\n\n") { "Parágrafo $it com algumas palavras inventadas para ocupar mais de uma linha na tela." })
     }
 
     @Test @Config(shadows = [LupaFalsa::class]) fun `na edicao a tela acompanha a selecao`() {
@@ -1081,8 +1091,8 @@ class AppTest {
     }
 
     @Test fun `itens marcados aparecem riscados so com o ajuste`() {
-        File(wiki, "notas").mkdir()
-        val arquivo = File(wiki, "notas/mala.md").apply { writeText("---\nid: itm_mala\ntitulo: Mala\n---\n- [x] Documentos e [site](https://exemplo.com)\n  - [ ] Passaporte\n  - Cópias\n- [ ] Roupas\n- [x] Remédios\n") }
+        File(pastaDasNotas, "notas").mkdir()
+        val arquivo = File(pastaDasNotas, "notas/mala.md").apply { writeText("---\nid: itm_mala\ntitulo: Mala\n---\n- [x] Documentos e [site](https://exemplo.com)\n  - [ ] Passaporte\n  - Cópias\n- [ ] Roupas\n- [x] Remédios\n") }
         fun riscado(texto: String): Boolean {
             val medidas = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
             tela.onNodeWithText(texto, substring = true).fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult].action!!.invoke(medidas)
@@ -1109,9 +1119,9 @@ class AppTest {
     }
 
     @Test fun `conflito bloqueia a nota, pode ser adiado e resolvido`() {
-        File(wiki, "notas").mkdir()
-        File(wiki, "notas/bolo.md").writeText("---\nid: itm_bolo\n---\n# Bolo\n3 ovos\nassar")
-        File(wiki, "notas/bolo (1).md").writeText("---\nid: itm_bolo\n---\n# Bolo\n4 ovos\nassar")
+        File(pastaDasNotas, "notas").mkdir()
+        File(pastaDasNotas, "notas/bolo.md").writeText("---\nid: itm_bolo\n---\n# Bolo\n3 ovos\nassar")
+        File(pastaDasNotas, "notas/bolo (1).md").writeText("---\nid: itm_bolo\n---\n# Bolo\n4 ovos\nassar")
         abrirApp().use {
             esperar("Bolo")
             tela.onAllNodes(hasText("Bolo"))[0].performClick()
@@ -1126,14 +1136,14 @@ class AppTest {
             esperar("Juntar as duas")
             tela.onNodeWithText("Juntar as duas").performClick()
             esperar("Nenhum problema")
-            assertEquals("---\nid: itm_bolo\n---\n# Bolo\n3 ovos\n4 ovos\nassar", File(wiki, "notas/bolo.md").readText())
-            assertEquals(2, File(wiki, "lixeira").walk().count { it.isFile })
+            assertEquals("---\nid: itm_bolo\n---\n# Bolo\n3 ovos\n4 ovos\nassar", File(pastaDasNotas, "notas/bolo.md").readText())
+            assertEquals(2, File(pastaDasNotas, "lixeira").walk().count { it.isFile })
         }
     }
 
     @Test fun `rascunho sobrevive ao app ser encerrado`() {
         abrirApp().use {
-            tela.waitUntil(10_000) { File(wiki, "_sistema/indice.json").exists() }
+            tela.waitUntil(10_000) { File(pastaDasNotas, "_sistema/indice.json").exists() }
             novaNota()
             campo(1).performTextInput("não me perca")
             tela.waitForIdle()
@@ -1150,7 +1160,7 @@ class AppTest {
 
     @Test fun `receita com porcoes, cozinha, triagem e lixeira`() {
         abrirApp().use {
-            tela.waitUntil(10_000) { File(wiki, "_sistema/indice.json").exists() }
+            tela.waitUntil(10_000) { File(pastaDasNotas, "_sistema/indice.json").exists() }
             tocar("Adicionar")
             esperar("Digitalizar documento")
             foto("8-adicionar")
@@ -1167,7 +1177,7 @@ class AppTest {
             tocar("Pronto")
             tela.onNodeWithText("Salvar").performClick()
             esperar("4 porções")
-            val texto = File(wiki, "caixa-de-entrada").listFiles()!!.single().readText()
+            val texto = File(pastaDasNotas, "caixa-de-entrada").listFiles()!!.single().readText()
             assertTrue(texto, texto.matches(Regex("(?s)---\nid: itm_\\w{26}\ntitulo: Bolo de fubá\ntipo: receita\ntags: \\[doce, festa]\nporcoes: 4\n---\n## Ingredientes\n- \\[ ] 2 ovos\n.*")))
 
             tocar("Mais porções")
@@ -1185,20 +1195,20 @@ class AppTest {
             esperar("Sair da cozinha")
             foto("11-cozinha")
             tocar("3 ovos")
-            tela.waitUntil(10_000) { runCatching { File(wiki, "caixa-de-entrada").listFiles()!!.any { it.extension == "md" && "- [x] 2 ovos" in it.readText() } }.getOrDefault(false) }
+            tela.waitUntil(10_000) { runCatching { File(pastaDasNotas, "caixa-de-entrada").listFiles()!!.any { it.extension == "md" && "- [x] 2 ovos" in it.readText() } }.getOrDefault(false) }
             tela.onNodeWithText("Sair da cozinha").performClick()
 
             tocar("Mais opções")
             tela.onNodeWithText("Tirar da caixa de entrada").performClick()
             // Sem arquivos, a nota não ganha pasta.
-            tela.waitUntil(10_000) { File(wiki, "notas").listFiles()!!.singleOrNull()?.extension == "md" }
-            assertEquals(0, File(wiki, "itens").list()!!.size)
+            tela.waitUntil(10_000) { File(pastaDasNotas, "notas").listFiles()!!.singleOrNull()?.extension == "md" }
+            assertEquals(0, File(pastaDasNotas, "itens").list()!!.size)
             esperar("saiu da caixa de entrada")
             tocar("Editar")
             campo(0).performTextReplacement("Bolo de milho")
             tela.onNodeWithText("Salvar").performClick()
             esperar("Mais opções", descricao = true)
-            val nota = File(wiki, "notas").listFiles()!!.single()
+            val nota = File(pastaDasNotas, "notas").listFiles()!!.single()
             assertTrue(nota.readText(), "titulo: Bolo de milho\n" in nota.readText() && "porcoes: 4\n" in nota.readText())
 
             tocar("Mais opções")
@@ -1206,7 +1216,7 @@ class AppTest {
             esperar("Nenhuma nota tem link")
             tela.onNodeWithText("Enviar para a lixeira").performClick()
             esperar("Notas")
-            assertTrue(File(wiki, "lixeira/${nota.name}").exists())
+            assertTrue(File(pastaDasNotas, "lixeira/${nota.name}").exists())
         }
     }
 
@@ -1214,7 +1224,7 @@ class AppTest {
         val png = File(tmp.root, "etiqueta.png")
         png.outputStream().use { Bitmap.createBitmap(60, 30, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF336699.toInt()) }.compress(Bitmap.CompressFormat.PNG, 100, it) }
         abrirApp().use { cenario ->
-            tela.waitUntil(10_000) { File(wiki, "_sistema/indice.json").exists() }
+            tela.waitUntil(10_000) { File(pastaDasNotas, "_sistema/indice.json").exists() }
             novaNota()
             campo(0).performTextInput("Geladeira")
             campo(1).performTextInput("etiqueta:")
@@ -1226,7 +1236,7 @@ class AppTest {
             tela.onNodeWithText("Ver o texto extraído").performClick()
             esperar("texto lido de etiqueta.png")
             foto("12-anexo")
-            val pasta = File(wiki, "caixa-de-entrada").listFiles()!!.single()
+            val pasta = File(pastaDasNotas, "caixa-de-entrada").listFiles()!!.single()
             assertTrue(File(pasta, "etiqueta.png").readBytes().contentEquals(png.readBytes()))
             assertEquals("=== etiqueta.png ===\ntexto lido de etiqueta.png\n", File(pasta, "derivados/ocr.txt").readText())
             assertTrue("etiqueta:\n\n![etiqueta](etiqueta.png)" in File(pasta, "nota.md").readText())
@@ -1234,31 +1244,31 @@ class AppTest {
     }
 
     @Test fun `compartilhar salva na caixa de entrada e abre a nota`() {
-        PastasEscolhidas(contexto).escolher(Pasta.WIKI, arvore("Wiki"))
-        // Fora da wiki, mas com o prefixo que o provedor falso aceita como parte da árvore.
-        File(tmp.root, "Wiki de fora").mkdir()
-        File(tmp.root, "Wiki de fora/recibo.pdf").writeText("pdf")
+        PastasEscolhidas(contexto).escolher(Pasta.NOTAS, arvore("Notas"))
+        // Fora da pasta das notas, mas com o prefixo que o provedor falso aceita como parte da árvore.
+        File(tmp.root, "Notas de fora").mkdir()
+        File(tmp.root, "Notas de fora/recibo.pdf").writeText("pdf")
         val texto = Intent(contexto, CompartilharActivity::class.java).setAction(Intent.ACTION_SEND).setType("text/plain")
             .putExtra(Intent.EXTRA_SUBJECT, "Pão caseiro").putExtra(Intent.EXTRA_TEXT, "Veja https://www.exemplo.com/pao.")
         ActivityScenario.launch<CompartilharActivity>(texto).use {
             esperar("Guardar em Notas")
             foto("13-compartilhar")
             tela.onNodeWithText("Salvar").performClick()
-            tela.waitUntil(10_000) { File(wiki, "caixa-de-entrada").listFiles().orEmpty().any { it.extension == "md" } }
+            tela.waitUntil(10_000) { File(pastaDasNotas, "caixa-de-entrada").listFiles().orEmpty().any { it.extension == "md" } }
         }
-        val nota = File(wiki, "caixa-de-entrada").listFiles()!!.single().readText()
+        val nota = File(pastaDasNotas, "caixa-de-entrada").listFiles()!!.single().readText()
         assertTrue(nota, "titulo: Pão caseiro\norigem_url: https://www.exemplo.com/pao\norigem_dominio: exemplo.com\ncapturado_em: ${java.time.LocalDate.now()}\n---\nVeja https" in nota)
 
         val arquivo = Intent(contexto, CompartilharActivity::class.java).setAction(Intent.ACTION_SEND).setType("application/pdf")
-            .putExtra(Intent.EXTRA_STREAM, DocumentsContract.buildDocumentUriUsingTree(arvore("Wiki"), "primary:Wiki de fora/recibo.pdf"))
+            .putExtra(Intent.EXTRA_STREAM, DocumentsContract.buildDocumentUriUsingTree(arvore("Notas"), "primary:Notas de fora/recibo.pdf"))
         ActivityScenario.launch<CompartilharActivity>(arquivo).use {
             esperar("1 arquivo")
             esperar("recibo")
             tela.waitForIdle() // a folha ainda está subindo
             tela.onNodeWithText("Salvar e abrir").performClick()
-            tela.waitUntil(10_000) { wiki.walk().any { it.name == "meta.json" } }
+            tela.waitUntil(10_000) { pastaDasNotas.walk().any { it.name == "meta.json" } }
         }
-        val pdf = wiki.walk().single { it.extension == "pdf" }
+        val pdf = pastaDasNotas.walk().single { it.extension == "pdf" }
         assertEquals("pdf", pdf.readText())
         abrirApp().use { cenario ->
             cenario.onActivity { modelo(it).abrirCaminho("caixa-de-entrada/${pdf.parentFile!!.name}/nota.md") }
@@ -1267,11 +1277,11 @@ class AppTest {
     }
 
     @Test fun `busca, ligacoes e conserto de link`() {
-        File(wiki, "notas").mkdir()
-        File(wiki, "notas/pao.md").writeText("---\nid: itm_pao1\ntipo: receita\ntags: [massa]\n---\n# Pão de queijo\nLeva polvilho azedo. Forno em [[itm_forno|Manual do forno]]")
-        File(wiki, "notas/forno.md").writeText("---\nid: itm_forno\ntipo: manual\n---\n# Manual do forno\nTemperatura máxima 250")
-        File(wiki, "notas/festa.md").writeText("# Festa\nServir [[itm_pao1|Pão]] e [[itm_sumiu|Bolo antigo]]")
-        File(wiki, "notas/solta.md").writeText("# Ideia solta\nnada")
+        File(pastaDasNotas, "notas").mkdir()
+        File(pastaDasNotas, "notas/pao.md").writeText("---\nid: itm_pao1\ntipo: receita\ntags: [massa]\n---\n# Pão de queijo\nLeva polvilho azedo. Forno em [[itm_forno|Manual do forno]]")
+        File(pastaDasNotas, "notas/forno.md").writeText("---\nid: itm_forno\ntipo: manual\n---\n# Manual do forno\nTemperatura máxima 250")
+        File(pastaDasNotas, "notas/festa.md").writeText("# Festa\nServir [[itm_pao1|Pão]] e [[itm_sumiu|Bolo antigo]]")
+        File(pastaDasNotas, "notas/solta.md").writeText("# Ideia solta\nnada")
         abrirApp().use {
             esperar("Ideia solta")
             campo(0).performTextInput("polvilho")
@@ -1279,7 +1289,7 @@ class AppTest {
             esperar("Leva polvilho")
             foto("14-busca")
             tocar("Guardar esta busca")
-            tela.waitUntil(10_000) { File(wiki, "_sistema/buscas.json").let { it.exists() && it.readText() == "[\"polvilho\"]\n" } }
+            tela.waitUntil(10_000) { File(pastaDasNotas, "_sistema/buscas.json").let { it.exists() && it.readText() == "[\"polvilho\"]\n" } }
             tocar("Limpar busca")
             tela.onNodeWithText("Manuais").performScrollTo().performClick()
             tela.waitUntil(10_000) { tela.onAllNodes(hasText("Festa")).fetchSemanticsNodes().isEmpty() }
@@ -1295,7 +1305,7 @@ class AppTest {
             esperar("Ideia solta")
             foto("16-link-quebrado")
             tela.onNodeWithText("Ideia solta").performClick()
-            tela.waitUntil(10_000) { runCatching { "|Bolo antigo]]" in File(wiki, "notas/festa.md").readText() && "itm_sumiu" !in File(wiki, "notas/festa.md").readText() }.getOrDefault(false) }
+            tela.waitUntil(10_000) { runCatching { "|Bolo antigo]]" in File(pastaDasNotas, "notas/festa.md").readText() && "itm_sumiu" !in File(pastaDasNotas, "notas/festa.md").readText() }.getOrDefault(false) }
             tocar("Mais opções")
             tela.onNodeWithText("Ver ligações").performClick()
             esperar("Mapa com 3 notas e 2 ligações", descricao = true)
@@ -1304,11 +1314,11 @@ class AppTest {
     }
 
     @Test fun `imagem colada pelo teclado entra na nota`() {
-        val png = File(tmp.root, "Wiki de fora/colada.png").apply { parentFile!!.mkdir() }
+        val png = File(tmp.root, "Notas de fora/colada.png").apply { parentFile!!.mkdir() }
         png.outputStream().use { Bitmap.createBitmap(60, 30, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
-        val endereco = DocumentsContract.buildDocumentUriUsingTree(arvore("Wiki"), "primary:Wiki de fora/colada.png")
+        val endereco = DocumentsContract.buildDocumentUriUsingTree(arvore("Notas"), "primary:Notas de fora/colada.png")
         abrirApp().use { cenario ->
-            tela.waitUntil(10_000) { File(wiki, "_sistema/indice.json").exists() }
+            tela.waitUntil(10_000) { File(pastaDasNotas, "_sistema/indice.json").exists() }
             novaNota()
             campo(1).performTextInput("antes")
             tela.waitForIdle()
@@ -1324,21 +1334,21 @@ class AppTest {
             esperar("antes\n\n![imagem--")
             tela.onNodeWithText("Salvar").performClick()
             esperar("60 × 30 pixels")
-            assertTrue(wiki.walk().any { it.name.startsWith("imagem--") && it.readBytes().contentEquals(png.readBytes()) })
+            assertTrue(pastaDasNotas.walk().any { it.name.startsWith("imagem--") && it.readBytes().contentEquals(png.readBytes()) })
         }
     }
 
     @Test fun `cartao de link e lixeira`() {
-        val item = File(wiki, "itens/forno--2026-12-01").apply { mkdirs() }
+        val item = File(pastaDasNotas, "itens/forno--2026-12-01").apply { mkdirs() }
         File(item, "nota.md").writeText("# Forno")
         File(item, "meta.json").writeText("""{"esquema":1,"id":"itm_forno1","titulo":"Forno","tipo":"manual","campos":{"garantia_ate":"2020-01-01"},"anexos":[{"id":"att_guia1","arquivo":"guia.pdf"}]}""")
         File(item, "guia.pdf").writeText("pdf")
         File(item, "derivados").mkdir()
         File(item, "derivados/ocr.txt").writeText("=== guia.pdf ===\n[página 1]\num\n\n[página 2]\ndois\n")
-        File(wiki, "lixeira").mkdir()
-        File(wiki, "lixeira/bolo.md").writeText("---\nid: itm_bolo1\n---\n# Bolo antigo\nfarinha")
-        File(wiki, "notas").mkdir()
-        File(wiki, "notas/festa.md").writeText("# Festa\nServir cedo\n\n[[att_guia1|Guia#pag=9]]\n\n[[itm_bolo1|Bolo antigo]]")
+        File(pastaDasNotas, "lixeira").mkdir()
+        File(pastaDasNotas, "lixeira/bolo.md").writeText("---\nid: itm_bolo1\n---\n# Bolo antigo\nfarinha")
+        File(pastaDasNotas, "notas").mkdir()
+        File(pastaDasNotas, "notas/festa.md").writeText("# Festa\nServir cedo\n\n[[att_guia1|Guia#pag=9]]\n\n[[itm_bolo1|Bolo antigo]]")
         abrirApp().use { cenario ->
             esperar("Garantia vencida em")
             aba("Pendências")
@@ -1351,7 +1361,7 @@ class AppTest {
             esperar("Ela está na lixeira")
             foto("29-localizar")
             tela.onNodeWithText("Trazer de volta").performClick()
-            tela.waitUntil(10_000) { File(wiki, "notas/bolo.md").exists() }
+            tela.waitUntil(10_000) { File(pastaDasNotas, "notas/bolo.md").exists() }
             tela.waitUntil(10_000) { tela.onAllNodes(hasText("⚠ Bolo antigo")).fetchSemanticsNodes().isEmpty() }
             cenario.onActivity { modelo(it).editar() }
             esperar("[[att_guia1|Guia#pag=9]]")
@@ -1370,7 +1380,7 @@ class AppTest {
     @Test fun `varias fotos seguidas viram uma captura`() {
         val app = org.robolectric.Shadows.shadowOf(contexto as android.app.Application)
         abrirApp().use { cenario ->
-            tela.waitUntil(10_000) { File(wiki, "_sistema/indice.json").exists() }
+            tela.waitUntil(10_000) { File(pastaDasNotas, "_sistema/indice.json").exists() }
             tocar("Adicionar")
             esperar("Tirar várias fotos")
             tela.onNodeWithText("Tirar várias fotos", substring = true).performClick()
@@ -1388,7 +1398,7 @@ class AppTest {
             responder("a")
             responder("b")
             responder(null)
-            tela.waitUntil(10_000) { wiki.walk().count { it.extension == "jpg" } == 2 }
+            tela.waitUntil(10_000) { pastaDasNotas.walk().count { it.extension == "jpg" } == 2 }
         }
     }
 
@@ -1406,7 +1416,7 @@ class AppTest {
     }
 
     @Test fun `itens so com texto voltam a ser notas em silencio e a tela nao fala em itens`() {
-        fun pasta(caminho: String, id: String, titulo: String, extra: String = "") = File(wiki, caminho).apply { mkdirs() }.also {
+        fun pasta(caminho: String, id: String, titulo: String, extra: String = "") = File(pastaDasNotas, caminho).apply { mkdirs() }.also {
             File(it, "nota.md").writeText("---\nid: $id\n---\n# $titulo\ntexto")
             File(it, "meta.json").writeText("""{"id":"$id","titulo":"$titulo"$extra}""")
         }
@@ -1417,9 +1427,9 @@ class AppTest {
         File(pasta("caixa-de-entrada/serra", "itm_serra1", "Serra", foto.replace("att_guia1", "att_guia2")), "guia.pdf").writeText("pdf")
         abrirApp().use { cenario ->
             esperar("Presa")
-            assertEquals("---\nid: itm_presa1\n---\n# Presa\ntexto", File(wiki, "notas/presa.md").readText())
-            assertEquals(1_700_000_000_000, File(wiki, "notas/presa.md").lastModified())
-            assertEquals(listOf("forno"), File(wiki, "itens").list()!!.toList())
+            assertEquals("---\nid: itm_presa1\n---\n# Presa\ntexto", File(pastaDasNotas, "notas/presa.md").readText())
+            assertEquals(1_700_000_000_000, File(pastaDasNotas, "notas/presa.md").lastModified())
+            assertEquals(listOf("forno"), File(pastaDasNotas, "itens").list()!!.toList())
             cenario.onActivity { assertEquals(null, modelo(it).estado.value.mensagem) }
             tela.onNodeWithText("Manual  1 arquivo").assertExists()
             tela.onNodeWithText("Caixa de entrada  Manual  1 arquivo").assertExists()
@@ -1433,26 +1443,26 @@ class AppTest {
             campo(0).performTextReplacement("Serra circular")
             tela.onNodeWithText("Salvar").performClick()
             esperar("Mais opções", descricao = true)
-            assertTrue("\"titulo\": \"Serra circular\"" in File(wiki, "caixa-de-entrada/serra/meta.json").readText())
+            assertTrue("\"titulo\": \"Serra circular\"" in File(pastaDasNotas, "caixa-de-entrada/serra/meta.json").readText())
             tocar("Mais opções")
             foto("50-menu-da-nota")
             tela.onNodeWithText("Tirar da caixa de entrada").performClick()
             esperar("saiu da caixa de entrada")
-            assertTrue(File(wiki, "itens/serra/guia.pdf").exists())
+            assertTrue(File(pastaDasNotas, "itens/serra/guia.pdf").exists())
             tocar("Mais opções")
             tela.onNodeWithText("Tirar da caixa de entrada").assertDoesNotExist()
         }
     }
 
     @Test fun `entrada mostra so a caixa de entrada e organiza sem depender da busca`() {
-        File(wiki, "notas").mkdir()
-        File(wiki, "notas/velha.md").writeText("# Já organizada")
-        File(wiki, "caixa-de-entrada").mkdir()
+        File(pastaDasNotas, "notas").mkdir()
+        File(pastaDasNotas, "notas/velha.md").writeText("# Já organizada")
+        File(pastaDasNotas, "caixa-de-entrada").mkdir()
         listOf("Antiga", "Média", "Recente").forEachIndexed { i, titulo ->
-            File(wiki, "caixa-de-entrada/n$i.md").apply { writeText("# $titulo"); setLastModified(1_700_000_000_000 + i * 60_000) }
+            File(pastaDasNotas, "caixa-de-entrada/n$i.md").apply { writeText("# $titulo"); setLastModified(1_700_000_000_000 + i * 60_000) }
         }
         fun altura(titulo: String) = tela.onNodeWithText(titulo).fetchSemanticsNode().positionInRoot.y
-        abrirApp(naWiki = false).use { cenario ->
+        abrirApp(nasNotas = false).use { cenario ->
             esperar("Recente")
             esperar("Caixa de entrada") // o nome da aba, que chega com o fim da abertura
             tela.onNodeWithText("3").assertExists()
@@ -1461,12 +1471,12 @@ class AppTest {
             tela.waitUntil(10_000) { altura("Recente") < altura("Média") && altura("Média") < altura("Antiga") }
             foto("46-entrada")
 
-            // Uma busca deixada na Wiki não pode mudar o que se marca aqui.
+            // Uma busca deixada na aba Notas não pode mudar o que se marca aqui.
             cenario.onActivity { modelo(it).busca = "organizada" }
             aba("Notas")
             tela.waitUntil(10_000) { tela.onAllNodes(hasText("Recente")).fetchSemanticsNodes().isEmpty() }
             tela.onNodeWithText("Já organizada").assertExists()
-            foto("47-wiki")
+            foto("47-notas")
             aba("Entrada")
             esperar("Recente")
             tela.onNodeWithText("Recente").performTouchInput { longClick() }
@@ -1478,7 +1488,7 @@ class AppTest {
             esperar("2 marcadas")
             tocar("Mais opções")
             tela.onNodeWithText("Tirar da caixa de entrada").performClick()
-            tela.waitUntil(10_000) { File(wiki, "caixa-de-entrada").list()!!.toList() == listOf("n0.md") && File(wiki, "notas").list()!!.size == 3 }
+            tela.waitUntil(10_000) { File(pastaDasNotas, "caixa-de-entrada").list()!!.toList() == listOf("n0.md") && File(pastaDasNotas, "notas").list()!!.size == 3 }
             tela.waitUntil(10_000) { tela.onAllNodes(hasText("Recente")).fetchSemanticsNodes().isEmpty() }
             tela.onNodeWithText("Antiga").performTouchInput { longClick() }
             tocar("Enviar para a lixeira")
@@ -1489,15 +1499,15 @@ class AppTest {
     }
 
     @Test fun `ordenar, fixar, organizar varias e fazer lista de compras`() {
-        File(wiki, "notas").mkdir()
-        File(wiki, "notas/a.md").writeText("---\ntipo: receita\n---\n# Água de coco\n## Ingredientes\n- 1 coco")
-        File(wiki, "notas/b.md").writeText("---\ntipo: receita\n---\n# Bolo\n## Ingredientes\n- 2 cocos\n- sal")
-        File(wiki, "notas/z.md").writeText("# Zebra\nnada")
-        listOf("a", "b", "z").forEachIndexed { i, n -> File(wiki, "notas/$n.md").setLastModified(1_700_000_000_000 + i * 60_000) }
+        File(pastaDasNotas, "notas").mkdir()
+        File(pastaDasNotas, "notas/a.md").writeText("---\ntipo: receita\n---\n# Água de coco\n## Ingredientes\n- 1 coco")
+        File(pastaDasNotas, "notas/b.md").writeText("---\ntipo: receita\n---\n# Bolo\n## Ingredientes\n- 2 cocos\n- sal")
+        File(pastaDasNotas, "notas/z.md").writeText("# Zebra\nnada")
+        listOf("a", "b", "z").forEachIndexed { i, n -> File(pastaDasNotas, "notas/$n.md").setLastModified(1_700_000_000_000 + i * 60_000) }
         fun altura(titulo: String) = tela.onNodeWithText(titulo).fetchSemanticsNode().positionInRoot.y
         abrirApp().use { cenario ->
             esperar("Zebra")
-            cenario.onActivity { modelo(it).verWikiComo(Visualizacao.LISTA) }
+            cenario.onActivity { modelo(it).verNotasComo(Visualizacao.LISTA) }
             tela.waitUntil(10_000) { altura("Zebra") < altura("Água de coco") }
             tocar("Ordem da lista")
             esperar("Nome, de A a Z")
@@ -1510,7 +1520,7 @@ class AppTest {
             tocar("Mais opções")
             foto("43-menu-da-nota")
             tela.onNodeWithText("Fixar no topo").performClick()
-            tela.waitUntil(10_000) { File(wiki, "_sistema/fixadas.json").exists() }
+            tela.waitUntil(10_000) { File(pastaDasNotas, "_sistema/fixadas.json").exists() }
             tocar("Voltar")
             esperar("Fixada", descricao = true)
             tela.waitUntil(10_000) { altura("Zebra") < altura("Água de coco") }
@@ -1524,10 +1534,10 @@ class AppTest {
             esperar("Tags, separadas")
             tela.onNode(hasSetTextAction() and hasText("Tags", substring = true)).performTextInput("doce")
             tela.onNodeWithText("Pôr nas marcadas").performClick()
-            tela.waitUntil(10_000) { listOf("a", "b").all { runCatching { "tags: [doce]" in File(wiki, "notas/$it.md").readText() }.getOrDefault(false) } }
+            tela.waitUntil(10_000) { listOf("a", "b").all { runCatching { "tags: [doce]" in File(pastaDasNotas, "notas/$it.md").readText() }.getOrDefault(false) } }
             esperar("#doce")
 
-            cenario.onActivity { a -> listOf("a", "b").forEach { modelo(a).marcar(CaminhoWiki.de("notas/$it.md")) } }
+            cenario.onActivity { a -> listOf("a", "b").forEach { modelo(a).marcar(Caminho.de("notas/$it.md")) } }
             esperar("2 marcadas")
             tocar("Mais opções")
             tela.onNodeWithText("Fazer lista de compras").performClick()
@@ -1537,27 +1547,27 @@ class AppTest {
             tela.onNodeWithText("Descartar").performClick()
 
             esperar("Zebra")
-            cenario.onActivity { modelo(it).marcar(CaminhoWiki.de("notas/z.md")) }
+            cenario.onActivity { modelo(it).marcar(Caminho.de("notas/z.md")) }
             esperar("1 marcada")
             tocar("Enviar para a lixeira")
             esperar("não são excluídos")
             tela.onNodeWithText("Enviar para a lixeira").performClick()
-            tela.waitUntil(10_000) { File(wiki, "lixeira/z.md").exists() }
+            tela.waitUntil(10_000) { File(pastaDasNotas, "lixeira/z.md").exists() }
             cenario.onActivity { modelo(it).abrirLixeira() }
             esperar("lixeira/z.md")
             foto("34-lixeira")
             tela.onNodeWithText("Restaurar").performClick()
             esperar("A lixeira está vazia")
-            assertTrue(File(wiki, "notas/z.md").exists())
+            assertTrue(File(pastaDasNotas, "notas/z.md").exists())
         }
     }
 
     @Test fun `versoes anteriores, pdf e temporizador`() {
-        File(wiki, "notas").mkdir()
-        val arquivo = File(wiki, "notas/sopa.md")
+        File(pastaDasNotas, "notas").mkdir()
+        val arquivo = File(pastaDasNotas, "notas/sopa.md")
         arquivo.writeText("---\ntipo: receita\ntitulo: Sopa\n---\ntexto zero\n\nFerva por 30 minutos.\n\n| a | b |\n|---|---|\n| **1** | 2 |\n\n- [x] feito\n\n> citação\n\n![foto](x.png)")
-        File(wiki, "notas/x.png").outputStream().use { Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888).apply { eraseColor(-0x10000) }.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        fun versoes() = File(wiki, "_sistema/versoes").walk().filter { it.extension == "md" }.sortedBy { it.name }.toList()
+        File(pastaDasNotas, "notas/x.png").outputStream().use { Bitmap.createBitmap(300, 200, Bitmap.Config.ARGB_8888).apply { eraseColor(-0x10000) }.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        fun versoes() = File(pastaDasNotas, "_sistema/versoes").walk().filter { it.extension == "md" }.sortedBy { it.name }.toList()
         abrirApp().use { cenario ->
             esperar("Sopa")
             tela.onNodeWithText("Sopa").performClick()
@@ -1663,15 +1673,15 @@ class AppTest {
     }
 
     @Test fun `sumario, separar e juntar`() {
-        File(wiki, "itens/geladeira").mkdirs()
-        File(wiki, "notas").mkdir()
-        File(wiki, "itens/geladeira/meta.json").writeText("""{"id":"itm_gela","titulo":"Geladeira","tags":["casa"],"campos":{"marca":"Brastemp"},"tipo":"manual","anexos":[{"id":"att_foto","arquivo":"foto.png"},{"id":"att_pdf","arquivo":"manual.pdf"}]}""")
-        File(wiki, "itens/geladeira/nota.md").writeText("Texto\n\n## Limpeza\n![foto](foto.png)\n\n### Porta\npano\n\n## Uso\n" + "linha\n\n".repeat(60) + "## Fim\nacabou")
-        File(wiki, "itens/geladeira/foto.png").writeBytes(byteArrayOf(1))
-        File(wiki, "itens/geladeira/manual.pdf").writeBytes(byteArrayOf(2))
-        File(wiki, "notas/casa.md").writeText("---\nid: itm_casa\n---\n# Casa\n[[itm_gela|limpar#sec=limpeza]] [[itm_gela|porta#sec=porta]] [[itm_gela|uso#sec=uso]] [[itm_gela|p2#pag=2]] [[att_foto|a foto]]")
-        File(wiki, "notas/cozinha.md").writeText("---\nid: itm_cozi\ntags: [reforma]\n---\n# Cozinha\nazulejo")
-        fun ler(caminho: String) = runCatching { File(wiki, caminho).readText() }.getOrDefault("")
+        File(pastaDasNotas, "itens/geladeira").mkdirs()
+        File(pastaDasNotas, "notas").mkdir()
+        File(pastaDasNotas, "itens/geladeira/meta.json").writeText("""{"id":"itm_gela","titulo":"Geladeira","tags":["casa"],"campos":{"marca":"Brastemp"},"tipo":"manual","anexos":[{"id":"att_foto","arquivo":"foto.png"},{"id":"att_pdf","arquivo":"manual.pdf"}]}""")
+        File(pastaDasNotas, "itens/geladeira/nota.md").writeText("Texto\n\n## Limpeza\n![foto](foto.png)\n\n### Porta\npano\n\n## Uso\n" + "linha\n\n".repeat(60) + "## Fim\nacabou")
+        File(pastaDasNotas, "itens/geladeira/foto.png").writeBytes(byteArrayOf(1))
+        File(pastaDasNotas, "itens/geladeira/manual.pdf").writeBytes(byteArrayOf(2))
+        File(pastaDasNotas, "notas/casa.md").writeText("---\nid: itm_casa\n---\n# Casa\n[[itm_gela|limpar#sec=limpeza]] [[itm_gela|porta#sec=porta]] [[itm_gela|uso#sec=uso]] [[itm_gela|p2#pag=2]] [[att_foto|a foto]]")
+        File(pastaDasNotas, "notas/cozinha.md").writeText("---\nid: itm_cozi\ntags: [reforma]\n---\n# Cozinha\nazulejo")
+        fun ler(caminho: String) = runCatching { File(pastaDasNotas, caminho).readText() }.getOrDefault("")
         abrirApp().use { cenario ->
             esperar("Geladeira")
             tela.onNodeWithText("Geladeira").performClick()
@@ -1688,17 +1698,17 @@ class AppTest {
             foto("41-separar")
             tela.onNode(hasText("Limpeza") and androidx.compose.ui.test.hasClickAction()).performClick()
             esperar("Separei")
-            val nova = File(wiki, "caixa-de-entrada").listFiles()!!.single { it.isDirectory }
+            val nova = File(pastaDasNotas, "caixa-de-entrada").listFiles()!!.single { it.isDirectory }
             assertTrue(File(nova, "foto.png").exists())
             assertEquals("![foto](foto.png)\n\n## Porta\npano\n", com.notas.offline.indexgraph.Frontmatter.ler(File(nova, "nota.md").readText()).corpo)
             val id = Regex("\"id\": \"(itm_\\w+)\"").find(File(nova, "meta.json").readText())!!.groupValues[1]
             assertTrue(ler("itens/geladeira/nota.md").startsWith("Texto\n\n[[$id|Limpeza]]\n\n## Uso"))
             tela.waitUntil(10_000) { "[[$id|limpar]] [[$id|porta#sec=porta]] [[itm_gela|uso#sec=uso]]" in ler("notas/casa.md") }
-            assertTrue(File(wiki, "_sistema/versoes/itm_gela").listFiles()!!.single().readText().contains("## Limpeza"))
+            assertTrue(File(pastaDasNotas, "_sistema/versoes/itm_gela").listFiles()!!.single().readText().contains("## Limpeza"))
             tocar("Voltar")
 
             esperar("Cozinha")
-            cenario.onActivity { a -> listOf("notas/cozinha.md", "itens/geladeira").forEach { modelo(a).marcar(CaminhoWiki.de(it)) } }
+            cenario.onActivity { a -> listOf("notas/cozinha.md", "itens/geladeira").forEach { modelo(a).marcar(Caminho.de(it)) } }
             esperar("2 marcadas")
             tocar("Mais opções")
             tela.onNodeWithText("Juntar em uma nota só").performClick()
@@ -1707,7 +1717,7 @@ class AppTest {
             foto("42-juntar")
             tela.onNodeWithText("Juntar").performClick()
             // Ir para a lixeira é o último passo. O aviso na tela some sozinho e pode passar entre duas olhadas do teste.
-            tela.waitUntil(10_000) { File(wiki, "lixeira/geladeira/nota.md").exists() && !File(wiki, "itens/geladeira").exists() }
+            tela.waitUntil(10_000) { File(pastaDasNotas, "lixeira/geladeira/nota.md").exists() && !File(pastaDasNotas, "itens/geladeira").exists() }
             val junta = ler("itens/cozinha/nota.md")
             assertTrue(junta, "azulejo\n\n## Geladeira\n\n- Marca: Brastemp\n\nTexto\n\n[[$id|Limpeza]]\n\n### Uso" in junta)
             val meta = ler("itens/cozinha/meta.json")
@@ -1716,14 +1726,14 @@ class AppTest {
             val casa = ler("notas/casa.md")
             assertTrue(casa, "[[itm_cozi|uso#sec=uso]] [[${anexo("manual.pdf")}|p2#pag=2]] [[${anexo("foto.png")}|a foto]]" in casa)
             // Depois de tudo, nenhum link ficou quebrado.
-            assertEquals(emptyList<Any>(), com.notas.offline.indexgraph.LeitorDaWiki(ArquivosSaf(contexto.contentResolver, arvore("Wiki"))).ler().problemas)
+            assertEquals(emptyList<Any>(), com.notas.offline.indexgraph.LeitorDasNotas(ArquivosSaf(contexto.contentResolver, arvore("Notas"))).ler().problemas)
         }
     }
 
     @Test fun `gerenciar tags`() {
-        File(wiki, "notas").mkdir()
-        File(wiki, "notas/a.md").writeText("---\ntags: [Doce, festa]\n---\n# Alfa")
-        File(wiki, "notas/b.md").writeText("---\ntags: [doces]\n---\n# Beta")
+        File(pastaDasNotas, "notas").mkdir()
+        File(pastaDasNotas, "notas/a.md").writeText("---\ntags: [Doce, festa]\n---\n# Alfa")
+        File(pastaDasNotas, "notas/b.md").writeText("---\ntags: [doces]\n---\n# Beta")
         abrirApp().use { cenario ->
             esperar("Alfa")
             cenario.onActivity { modelo(it).abrirTags() }
@@ -1752,7 +1762,7 @@ class AppTest {
     }
 
     @Test fun `atalhos do icone respeitam o que esta sendo escrito`() {
-        PastasEscolhidas(contexto).escolher(Pasta.WIKI, arvore("Wiki"))
+        PastasEscolhidas(contexto).escolher(Pasta.NOTAS, arvore("Notas"))
         fun atalho(nome: String) = Intent(contexto, PrincipalActivity::class.java).putExtra(PrincipalActivity.ATALHO, nome)
         ActivityScenario.launch<PrincipalActivity>(atalho("busca")).use {
             esperar("Notas")
@@ -1781,8 +1791,8 @@ class AppTest {
     }
 
     @Test fun `backup alterado aparece nas pendencias e no registro`() {
-        File(wiki, "notas").mkdir()
-        File(wiki, "notas/a.md").writeText("# Nota A")
+        File(pastaDasNotas, "notas").mkdir()
+        File(pastaDasNotas, "notas/a.md").writeText("# Nota A")
         val backups = File(tmp.root, "Backups").apply { mkdir() }
         java.util.zip.ZipOutputStream(File(backups, "notas-backup--2026-12-01.zip").outputStream()).use { zip ->
             mapOf("notas/a.md" to "mudou", "manifesto.sha256" to "${"0".repeat(64)}  notas/a.md\n").forEach { (nome, texto) ->
@@ -1793,23 +1803,23 @@ class AppTest {
             esperar("Nota A")
             cenario.onActivity { modelo(it).escolherPasta(Pasta.BACKUPS, arvore("Backups")) }
             tela.waitForIdle()
-            cenario.onActivity { modelo(it).conferirBackup(com.notas.offline.backup.ArquivoDeBackup(CaminhoWiki.de("notas-backup--2026-12-01.zip"), java.time.LocalDate.now(), 1)) }
+            cenario.onActivity { modelo(it).conferirBackup(com.notas.offline.backup.ArquivoDeBackup(Caminho.de("notas-backup--2026-12-01.zip"), java.time.LocalDate.now(), 1)) }
             esperar("Este backup tem arquivos alterados")
             tela.onNodeWithText("Cancelar").performClick()
             aba("Pendências")
             esperar("Não conferem: notas/a.md")
             esperar("1 nota sem ligações")
             foto("30-pendencias")
-            val registro = File(wiki, "_sistema/logs").listFiles()!!.single().readText()
+            val registro = File(pastaDasNotas, "_sistema/logs").listFiles()!!.single().readText()
             assertTrue(registro, "\"tipo_conflito\":\"manifesto\"" in registro && "\"estado\":\"pendente\"" in registro)
             tela.onNodeWithText("Tirar da lista").performClick()
-            tela.waitUntil(10_000) { runCatching { "dispensado" in File(wiki, "_sistema/logs").listFiles()!!.first { it.extension == "jsonl" }.readText() }.getOrDefault(false) }
+            tela.waitUntil(10_000) { runCatching { "dispensado" in File(pastaDasNotas, "_sistema/logs").listFiles()!!.first { it.extension == "jsonl" }.readText() }.getOrDefault(false) }
         }
     }
 
     @Test fun `backup, restauracao e lembrete`() {
-        File(wiki, "notas").mkdir()
-        File(wiki, "notas/a.md").writeText("# Nota A\noriginal")
+        File(pastaDasNotas, "notas").mkdir()
+        File(pastaDasNotas, "notas/a.md").writeText("# Nota A\noriginal")
         val backups = File(tmp.root, "Backups").apply { mkdir() }
         abrirApp().use { cenario ->
             esperar("Nota A")
@@ -1822,7 +1832,7 @@ class AppTest {
             esperar("Conferir e restaurar")
             foto("18-backup")
             assertTrue(backups.list()!!.single().matches(Regex("notas-backup--\\d{4}-\\d{2}-\\d{2}\\.zip")))
-            File(wiki, "notas/a.md").writeText("# Nota A\nestraguei")
+            File(pastaDasNotas, "notas/a.md").writeText("# Nota A\nestraguei")
             // O aviso de backup pronto cobre o fim da lista até ela ser rolada.
             tela.onRoot().performTouchInput { swipeUp(startY = centerY, endY = top) }
             tela.waitForIdle()
@@ -1830,8 +1840,8 @@ class AppTest {
             esperar("Tudo confere")
             tela.onNodeWithText("Restaurar").performClick()
             esperar("1 trocados")
-            assertEquals("# Nota A\noriginal", File(wiki, "notas/a.md").readText())
-            assertTrue(File(wiki, "lixeira").walk().any { it.isFile && it.readText().endsWith("estraguei") })
+            assertEquals("# Nota A\noriginal", File(pastaDasNotas, "notas/a.md").readText())
+            assertTrue(File(pastaDasNotas, "lixeira").walk().any { it.isFile && it.readText().endsWith("estraguei") })
         }
         val lembrete = Lembrete(contexto)
         val hoje = java.time.LocalDate.now()
@@ -1856,8 +1866,8 @@ class AppTest {
     }
 
     @Test fun `tema e cor de destaque`() {
-        File(wiki, "notas").mkdir()
-        File(wiki, "notas/a.md").writeText("# Nota A\nVeja [[itm_x|outra nota]]")
+        File(pastaDasNotas, "notas").mkdir()
+        File(pastaDasNotas, "notas/a.md").writeText("# Nota A\nVeja [[itm_x|outra nota]]")
         abrirApp().use { cenario ->
             esperar("Nota A")
             aba("Ajustes")
@@ -1924,11 +1934,11 @@ class AppTest {
     }
 
     @Test fun `escolher a cor da nota`() {
-        File(wiki, "notas").mkdir()
-        val arquivo = File(wiki, "notas/sala.md")
+        File(pastaDasNotas, "notas").mkdir()
+        val arquivo = File(pastaDasNotas, "notas/sala.md")
         arquivo.writeText("# Reforma da sala\nPintar a parede principal em #F4F1EA e trocar o [rodapé](https://exemplo.com).\n\n## Materiais\n- Tinta **branca**, duas latas\n- [ ] Rolo\n\n> Medir antes\n\n`fita` e [[itm_outra1|Outra nota]]\n\n| a | b |\n|---|---|\n| 1 | 2 |\n\n## Prazo\nSexta")
-        File(wiki, "notas/outra.md").writeText("---\nid: itm_outra1\n---\n# Outra nota\nTexto")
-        val cores = File(wiki, "_sistema/cores.json")
+        File(pastaDasNotas, "notas/outra.md").writeText("---\nid: itm_outra1\n---\n# Outra nota\nTexto")
+        val cores = File(pastaDasNotas, "_sistema/cores.json")
         fun pixel() = tela.onAllNodes(isRoot())[0].captureToImage().asAndroidBitmap().getPixel(4, 900)
         abrirApp().use { cenario ->
             fun barrasClaras(): Boolean {
@@ -2003,21 +2013,21 @@ class AppTest {
     }
 
     @Test fun `cores e separadores nas listas`() {
-        fun nota(caminho: String, id: String, texto: String, quando: Int, extra: String = "") = File(wiki, caminho).apply { parentFile!!.mkdirs() }.run {
+        fun nota(caminho: String, id: String, texto: String, quando: Int, extra: String = "") = File(pastaDasNotas, caminho).apply { parentFile!!.mkdirs() }.run {
             writeText("---\nid: $id\n$extra---\n$texto")
             setLastModified(1_790_000_000_000 - quando * 1000L)
         }
         nota("itens/bolo/nota.md", "itm_bolo1", "Receita", 1)
-        File(wiki, "itens/bolo/meta.json").writeText("""{"id":"itm_bolo1","titulo":"Bolo de cenoura","tags":["receita","doce"]}""")
-        imagem(File(wiki, "itens/bolo/foto.png"), 400, 300, 0xFFC8A078.toInt())
+        File(pastaDasNotas, "itens/bolo/meta.json").writeText("""{"id":"itm_bolo1","titulo":"Bolo de cenoura","tags":["receita","doce"]}""")
+        imagem(File(pastaDasNotas, "itens/bolo/foto.png"), 400, 300, 0xFFC8A078.toInt())
         nota("notas/viagem.md", "itm_viagem1", "# Roteiro da viagem\nDia 1: chegada às 14h, deixar as malas e caminhar no centro.\nDia 2: mercado cedo e museu à tarde.", 2, "tags: [viagem]\n")
         nota("notas/sala.md", "itm_sala1", "# Medidas da sala\nParede da janela: 3,40 m. Sofá até 2,10 m.", 3, "tags: [casa, reforma]\n")
         nota("notas/ideia.md", "itm_ideia1", "# Ideia\nTrês prateleiras", 4, "tags: [casa]\n")
         nota("notas/fone.md", "itm_fone1", "# Telefone\nAtende aos sábados", 5, "tags: [contatos]\n")
         nota("notas/tv.md", "itm_tele1", "# Televisão\nControle na gaveta da sala", 6, "tags: [manual]\n")
-        File(wiki, "_sistema").mkdirs()
-        File(wiki, "_sistema/fixadas.json").writeText("""["itm_bolo1","itm_viagem1"]""")
-        File(wiki, "_sistema/cores.json").writeText("""["itm_bolo1 laranja claro","itm_viagem1 azul claro invertida","itm_sala1 vermelho escuro","itm_ideia1 amarelo claro","itm_tele1 verde amoled invertida"]""")
+        File(pastaDasNotas, "_sistema").mkdirs()
+        File(pastaDasNotas, "_sistema/fixadas.json").writeText("""["itm_bolo1","itm_viagem1"]""")
+        File(pastaDasNotas, "_sistema/cores.json").writeText("""["itm_bolo1 laranja claro","itm_viagem1 azul claro invertida","itm_sala1 vermelho escuro","itm_ideia1 amarelo claro","itm_tele1 verde amoled invertida"]""")
         abrirApp().use { cenario ->
             esperar("Medidas da sala")
             fun parada() { tela.waitForIdle(); Thread.sleep(400); tela.waitForIdle() }
@@ -2030,7 +2040,7 @@ class AppTest {
             } } }
             assertTrue(temCor(0xFF77172E))
             for (visual in listOf(Visualizacao.CARTOES, Visualizacao.MURAL)) {
-                cenario.onActivity { modelo(it).verWikiComo(visual) }
+                cenario.onActivity { modelo(it).verNotasComo(visual) }
                 parada()
                 tela.waitUntil(10_000) { temCor(0xFF77172E) }
                 foto("121-$visual-com-cores")
@@ -2048,7 +2058,7 @@ class AppTest {
             cenario.onActivity { Aparencia.mudarTema(contexto, Tema.ESCURO); modelo(it).busca = "sala" }
             parada()
             foto("123-busca-no-escuro")
-            cenario.onActivity { modelo(it).verWikiComo(Visualizacao.LISTA) }
+            cenario.onActivity { modelo(it).verNotasComo(Visualizacao.LISTA) }
             parada()
             foto("124-lista-busca-no-escuro")
         }
@@ -2142,7 +2152,7 @@ class AppTest {
             }
             tela.waitForIdle()
             foto("134-abertura-e-nota")
-            assertEquals(true to true, Ajustes.abrirNaWiki to Ajustes.sumarioNoMenu)
+            assertEquals(true to true, Ajustes.abrirNasNotas to Ajustes.sumarioNoMenu)
             aba("Entrada")
             aba("Notas")
             tocarNoTexto(TITULO_LONGO)
@@ -2159,13 +2169,13 @@ class AppTest {
     }
 
     @Test @Config(qualifiers = "+night") fun `nota em varios cartoes, com tags, arquivos e referencias fora`() {
-        val pasta = File(wiki, "itens/viagem").apply { mkdirs() }
+        val pasta = File(pastaDasNotas, "itens/viagem").apply { mkdirs() }
         File(pasta, "nota.md").writeText("## Antes de sair\n- [ ] Fechar o gás\n- [ ] Levar o carregador\n\n&nc;\n\n## Dia 1\nChegada às 14h, deixar as malas e caminhar no centro.\n&nc;\n## Dia 2\nMercado cedo e museu à tarde.")
         File(pasta, "meta.json").writeText("""{"esquema":1,"id":"itm_viagem1","titulo":"Viagem","tags":["viagem","minas"],"anexos":[{"id":"att_foto1","arquivo":"foto.png","largura":400,"altura":300}]}""")
         imagem(File(pasta, "foto.png"), 400, 300, 0xFFC8A078.toInt())
-        File(wiki, "notas").mkdir()
-        listOf("Orçamento da casa", "Lista de compras", "Pintura do quarto").forEachIndexed { i, t -> File(wiki, "notas/r$i.md").writeText("---\nid: itm_ref$i\ntitulo: $t\n---\nVer [[itm_viagem1|Viagem]]") }
-        File(wiki, "notas/longa.md").writeText("---\nid: itm_longa1\ntitulo: Longa\ntags: [fim]\n---\n" + (1..5).joinToString("\n\n&nc;\n\n") { "## Parte $it\n" + "Sexta em Ouro Preto, com almoço no centro. ".repeat(12) })
+        File(pastaDasNotas, "notas").mkdir()
+        listOf("Orçamento da casa", "Lista de compras", "Pintura do quarto").forEachIndexed { i, t -> File(pastaDasNotas, "notas/r$i.md").writeText("---\nid: itm_ref$i\ntitulo: $t\n---\nVer [[itm_viagem1|Viagem]]") }
+        File(pastaDasNotas, "notas/longa.md").writeText("---\nid: itm_longa1\ntitulo: Longa\ntags: [fim]\n---\n" + (1..5).joinToString("\n\n&nc;\n\n") { "## Parte $it\n" + "Sexta em Ouro Preto, com almoço no centro. ".repeat(12) })
         abrirApp().use { cenario ->
             esperar("Viagem")
             fun abrirFilmando(nome: String, titulo: String) = filmar(nome, quadros = 7) {
@@ -2220,11 +2230,11 @@ class AppTest {
     private fun fundoDaTela() = tela.onAllNodes(isRoot())[0].captureToImage().asAndroidBitmap().getPixel(4, 900)
 
     @Test fun `aba Notas leva o nome do app e comeca fora da entrada`() {
-        File(wiki, "notas").mkdir()
-        File(wiki, "caixa-de-entrada").mkdir()
-        File(wiki, "notas/sala.md").writeText("# Reforma da sala\nTinta")
-        File(wiki, "caixa-de-entrada/ideia.md").writeText("# Ideia solta\nTinta azul")
-        abrirApp(naWiki = false).use { cenario ->
+        File(pastaDasNotas, "notas").mkdir()
+        File(pastaDasNotas, "caixa-de-entrada").mkdir()
+        File(pastaDasNotas, "notas/sala.md").writeText("# Reforma da sala\nTinta")
+        File(pastaDasNotas, "caixa-de-entrada/ideia.md").writeText("# Ideia solta\nTinta azul")
+        abrirApp(nasNotas = false).use { cenario ->
             esperar("Ideia solta")
             aba("Notas")
             esperar("Reforma da sala")
@@ -2254,14 +2264,14 @@ class AppTest {
     }
 
     private fun notaColorida(cor: String) {
-        val pasta = File(wiki, "itens/viagem").apply { mkdirs() }
+        val pasta = File(pastaDasNotas, "itens/viagem").apply { mkdirs() }
         File(pasta, "nota.md").writeText("Quatro dias entre Ouro Preto e Tiradentes.\n\n## Antes de sair\n- [ ] Fechar o gás\n\n&nc;\n\n## Dia 1\nVer [[itm_nada1|hotel]] e [[itm_planos1|planos]].\n\n[gastos](gastos.csv)")
         File(pasta, "gastos.csv").writeText("Item;Preço\nHotel;200,00")
         File(pasta, "meta.json").writeText("""{"esquema":1,"id":"itm_viagem1","titulo":"Viagem","anexos":[{"id":"att_gastos1","arquivo":"gastos.csv"}]}""")
-        File(wiki, "notas").mkdir()
-        File(wiki, "notas/planos.md").writeText("---\nid: itm_planos1\ntitulo: Planos\n---\nVer [[itm_viagem1|Viagem]]")
-        File(wiki, "_sistema").mkdir()
-        File(wiki, "_sistema/cores.json").writeText("""["itm_viagem1 $cor"]""")
+        File(pastaDasNotas, "notas").mkdir()
+        File(pastaDasNotas, "notas/planos.md").writeText("---\nid: itm_planos1\ntitulo: Planos\n---\nVer [[itm_viagem1|Viagem]]")
+        File(pastaDasNotas, "_sistema").mkdir()
+        File(pastaDasNotas, "_sistema/cores.json").writeText("""["itm_viagem1 $cor"]""")
     }
 
     private fun telasDaNota(cor: CorDaNota, prefixo: String) {
@@ -2309,8 +2319,8 @@ class AppTest {
     @Test @Config(qualifiers = "+night") fun `tudo que se abre da nota tem a cor dela, no escuro`() = telasDaNota(CorDaNota(Tom.VERMELHO, Tema.ESCURO), "162")
 
     @Test fun `cor na edicao nao perde o texto, nem sem ID nem em nota nova`() {
-        File(wiki, "notas").mkdir()
-        val arquivo = File(wiki, "notas/sala.md").apply { writeText("# Reforma da sala\nPintar") }
+        File(pastaDasNotas, "notas").mkdir()
+        val arquivo = File(pastaDasNotas, "notas/sala.md").apply { writeText("# Reforma da sala\nPintar") }
         val azul = CorDaNota(Tom.AZUL, Tema.ESCURO).esquema.background.toArgb()
         val verde = CorDaNota(Tom.VERDE, Tema.ESCURO).esquema.background.toArgb()
         abrirApp().use { cenario ->
@@ -2354,13 +2364,13 @@ class AppTest {
     }
 
     @Test @Config(qualifiers = "+night") fun `organizar cartoes, concluir e desfazer`() {
-        File(wiki, "notas").mkdir()
-        val arquivo = File(wiki, "notas/viagem.md")
+        File(pastaDasNotas, "notas").mkdir()
+        val arquivo = File(pastaDasNotas, "notas/viagem.md")
         val texto = "---\nid: itm_viagem1\n---\n# Viagem\n\nCinco dias entre Ouro Preto e Tiradentes, indo de carro e parando no caminho para almoçar em cidades pequenas.\n\n&nc;\n\n## Antes de sair\n- [ ] Fechar o gás\n- [x] Levar o carregador\n\n&nc;\n\n## Dia 1\nChegada às 14h.\n\n&nc;\n\n## Dia 2\nMercado cedo.\n"
         arquivo.writeText(texto)
-        File(wiki, "notas/simples.md").writeText("# Simples\nSem cartões")
-        File(wiki, "_sistema").mkdir()
-        File(wiki, "_sistema/cores.json").writeText("""["itm_viagem1 vermelho escuro"]""")
+        File(pastaDasNotas, "notas/simples.md").writeText("# Simples\nSem cartões")
+        File(pastaDasNotas, "_sistema").mkdir()
+        File(pastaDasNotas, "_sistema/cores.json").writeText("""["itm_viagem1 vermelho escuro"]""")
         abrirApp().use {
             tocarNoTexto("Simples")
             esperar("Editar", descricao = true)
@@ -2402,12 +2412,12 @@ class AppTest {
     }
 
     @Test @Config(qualifiers = "+night") fun `fechar cartoes muda a marca no texto`() {
-        File(wiki, "notas").mkdir()
-        val arquivo = File(wiki, "notas/viagem.md")
+        File(pastaDasNotas, "notas").mkdir()
+        val arquivo = File(pastaDasNotas, "notas/viagem.md")
         val meio = "Caminhar no centro e jantar perto da praça. ".repeat(6)
         arquivo.writeText("---\nid: itm_viagem1\n---\n# Viagem\n\nCinco dias entre Ouro Preto e Tiradentes, indo de carro e parando no caminho.\n&fca;\n\n&nc;\n\n## Dia 1\n&fcf;\n\nChegada às 14h.\n\n### Jantar\n$meio\n\n&nc;\n\n## Dia 2\nMercado cedo.\n\n- [ ] Pagar\n\n&fca;\n\n&nc;\n\n## Um título comprido o bastante para precisar de duas ou três linhas na tela do celular\n&fca;\n\nCorpo do comprido\n\n&nc;\n\n## Só o título\n&fca;\n\n&nc;\n\nCurta\n&fcf;\n\n&nc;\n\n## Fim\nSem seta\n")
-        File(wiki, "_sistema").mkdir()
-        File(wiki, "_sistema/cores.json").writeText("""["itm_viagem1 azul escuro"]""")
+        File(pastaDasNotas, "_sistema").mkdir()
+        File(pastaDasNotas, "_sistema/cores.json").writeText("""["itm_viagem1 azul escuro"]""")
         abrirApp().use { cenario ->
             tocarNoTexto("Viagem")
             esperar("Editar", descricao = true)
@@ -2492,25 +2502,25 @@ class AppTest {
     }
 
     @Test fun `saf nao deixa copias numeradas e percebe pasta renomeada por fora`() {
-        val ops = ArquivosSaf(contexto.contentResolver, arvore("Wiki"))
-        val nota = CaminhoWiki.de("itens/a/nota.md")
+        val ops = ArquivosSaf(contexto.contentResolver, arvore("Notas"))
+        val nota = Caminho.de("itens/a/nota.md")
         ops.criarPasta(nota.pai)
         ops.criar(nota) { it.write(1) }
         ops.criar(nota.irmao("b.md")) { it.write(2) }
         assertThrows(ArquivoJaExiste::class.java) { ops.criar(nota) { } }
         assertThrows(ArquivoJaExiste::class.java) { ops.renomear(nota, "b.md") }
-        assertEquals(setOf("nota.md", "b.md"), File(wiki, "itens/a").list()!!.toSet())
+        assertEquals(setOf("nota.md", "b.md"), File(pastaDasNotas, "itens/a").list()!!.toSet())
 
-        File(wiki, "itens/a").renameTo(File(wiki, "itens/c"))
+        File(pastaDasNotas, "itens/a").renameTo(File(pastaDasNotas, "itens/c"))
         assertNull(ops.info(nota))
-        assertEquals(1L, ops.info(CaminhoWiki.de("itens/c/nota.md"))!!.tamanho)
+        assertEquals(1L, ops.info(Caminho.de("itens/c/nota.md"))!!.tamanho)
     }
 
-    @Test fun `backups nao podem ficar dentro da wiki`() {
+    @Test fun `backups nao podem ficar dentro da pasta das notas`() {
         val pastas = PastasEscolhidas(contexto)
-        assertNull(pastas.escolher(Pasta.WIKI, arvore("Wiki")))
-        assertEquals(RecusaPasta.UMA_DENTRO_DA_OUTRA, pastas.escolher(Pasta.BACKUPS, arvore("Wiki/backups")))
-        assertNull(pastas.escolher(Pasta.BACKUPS, arvore("Wiki backups")))
+        assertNull(pastas.escolher(Pasta.NOTAS, arvore("Notas")))
+        assertEquals(RecusaPasta.UMA_DENTRO_DA_OUTRA, pastas.escolher(Pasta.BACKUPS, arvore("Notas/backups")))
+        assertNull(pastas.escolher(Pasta.BACKUPS, arvore("Notas backups")))
     }
 
     /** JPEG deitado de 40x20 com a marca EXIF "girar 90 graus", como o de uma foto tirada em pé. */
@@ -2529,7 +2539,7 @@ class AppTest {
     }
 
     @Test fun `arquivos abrem dentro do app e podem ir para outro`() {
-        val item = File(wiki, "itens/compras--2026-12-01").apply { mkdirs() }
+        val item = File(pastaDasNotas, "itens/compras--2026-12-01").apply { mkdirs() }
         File(item, "nota.md").writeText("# Compras\n![recibo](recibo.jpg)\n\n[gastos](gastos.csv)")
         File(item, "meta.json").writeText("""{"esquema":1,"id":"itm_compras1","titulo":"Compras","anexos":[{"id":"att_gastos1","arquivo":"gastos.csv"}]}""")
         File(item, "recibo.jpg").writeBytes(fotoGirada())
@@ -2573,7 +2583,7 @@ class AppTest {
     }
 
     @Test fun `video e pdf abrem a tela com o botao de outro app`() {
-        val item = File(wiki, "itens/filtro--2026-12-01").apply { mkdirs() }
+        val item = File(pastaDasNotas, "itens/filtro--2026-12-01").apply { mkdirs() }
         File(item, "nota.md").writeText("# Filtro\ntexto")
         File(item, "meta.json").writeText("""{"esquema":1,"id":"itm_filtro1","titulo":"Filtro","anexos":[{"id":"att_video1","arquivo":"troca.mp4"}]}""")
         File(item, "troca.mp4").writeText("nao e video")
@@ -2609,12 +2619,12 @@ class AppTest {
         }
     } catch (erro: ComposeTimeoutException) {
         runCatching { foto("falha") }
-        throw AssertionError("Não apareceu: $texto (veja build/telas/falha.png). Arquivos: " + wiki.walk().filter { it.isFile }.joinToString { it.relativeTo(wiki).path }, erro)
+        throw AssertionError("Não apareceu: $texto (veja build/telas/falha.png). Arquivos: " + pastaDasNotas.walk().filter { it.isFile }.joinToString { it.relativeTo(pastaDasNotas).path }, erro)
     }
 
     /** Durante a troca atômica o arquivo some por um instante. */
     private fun esperarNoArquivo(caminho: String, texto: String) =
-        tela.waitUntil(10_000) { runCatching { texto in File(wiki, caminho).readText() }.getOrDefault(false) }
+        tela.waitUntil(10_000) { runCatching { texto in File(pastaDasNotas, caminho).readText() }.getOrDefault(false) }
 
     /** Só o menu ou o balão aberto, que fica em uma janela própria. */
     private fun fotoDeCima(nome: String) {

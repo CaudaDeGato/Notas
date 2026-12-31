@@ -1,6 +1,6 @@
 # Notas
 
-App Android de wiki pessoal, *local-first*: os arquivos ficam em uma pasta escolhida por você e continuam
+App Android de notas pessoais, *local-first*: os arquivos ficam em uma pasta escolhida por você e continuam
 legíveis sem o app. A especificação completa está em [docs/especificacao-mestre.md](docs/especificacao-mestre.md).
 
 ## Situação
@@ -39,6 +39,7 @@ atualizam para a 1.0.0. O pacote do código tem o mesmo nome desde a 1.0.1.
 
 * **`:core:arquivos`**: módulo sem Android com o contrato de armazenamento e a escrita atômica. Permite testar
   quedas no meio da gravação sem aparelho. `:core:saf` implementa esse contrato.
+* **Fora da galeria**: `Estrutura.garantir` cria um `.nomedia` vazio na raiz da pasta das notas, na escolha dela e em cada leitura em que ele faltar.
 * **ID das notas**: arquivos em `notas/` e `caixa-de-entrada/` não têm `meta.json`, então o `id` fica no frontmatter.
 * **ID dos anexos**: `meta.json` aceita `anexos: [{ "id": "att_...", "arquivo", "sha256", "tamanho" }]`, e nas imagens também
   `largura` e `altura`.
@@ -77,7 +78,7 @@ atualizam para a 1.0.0. O pacote do código tem o mesmo nome desde a 1.0.1.
   preferência do aparelho.
 * **Tudo é nota na tela**, por decisão de projeto em 24/12/2026: `itens/` e `notas/` continuam no disco, mas o app não fala em "item" nem mostra a
   área nas listas. "Tirar da caixa de entrada" leva para `itens/` o que tem pasta e para `notas/` o que é solto.
-* **Itens só com texto**: até a 0.10.1, mover para itens criava uma pasta sem necessidade. Na primeira leitura de cada wiki, em silêncio, o app
+* **Itens só com texto**: até a 0.10.1, mover para itens criava uma pasta sem necessidade. Na primeira leitura de cada pasta de notas, em silêncio, o app
   devolve a `notas/` as pastas de `itens/` que só têm `nota.md` e `meta.json`. O `meta.json` e o texto de antes ficam em `_sistema/migracao/`.
   Fica como está a pasta em que algo se perderia, a que tem duas versões e, até a vez seguinte, a que tem um rascunho aberto.
 * **Restaurar da lixeira**: pasta volta para `itens/`, nota para `notas/` e arquivo solto para `caixa-de-entrada/`. O app
@@ -130,7 +131,9 @@ atualizam para a 1.0.0. O pacote do código tem o mesmo nome desde a 1.0.1.
   Sem o que copiar ou abrir, a marca aparece como foi escrita. No PDF e no texto compartilhado sai o nome com o que o botão guarda; nas listas, só o nome.
 * **Organizar cartões** (`OrdemDosCartoes.kt`): item do menu, só em nota com `&nc;`. "Concluir" grava a ordem no texto e oferece "Desfazer"; sair de outro jeito não muda nada.
 * **Palavras na tela**: sempre "nota", nunca "documento", salvo no que se digitaliza; e "caixa de entrada" em tudo, menos na aba, que é "Entrada". Datas em 31/12/2026.
-* **Nome dos backups**: `notas-backup--aaaa-mm-dd.zip` desde a 1.0.2, no lugar do `wiki-backup--` da especificação. A lista só mostra os que têm esse nome;
+* **Onde "wiki" ainda aparece**: no nome Wiki, um dos que o app pode ter; nas chaves `pasta_wiki`, `visual_wiki` e `abrir_na_wiki`, porque mudá-las faria o aparelho
+  esquecer a pasta e os ajustes; e no final dos arquivos temporários, para uma gravação interrompida ainda ser recuperada depois de atualizar.
+* **Nome dos backups**: `notas-backup--aaaa-mm-dd.zip` desde a 1.0.2. A lista só mostra os que têm esse nome;
   os antigos ainda abrem por "Restaurar de outro arquivo".
 * **Nomes na tela**: o alto da aba das notas mostra o nome escolhido para o app; a aba embaixo é sempre "Notas". A pasta e o identificador não mudam com essa escolha.
 * **Barra das abas** (`BarraDeBaixo`, em `Pecas.kt`): cartão solto, como as barras da nota. A lista acaba acima dela. A barra da seleção é igual.
@@ -160,13 +163,13 @@ atualizam para a 1.0.0. O pacote do código tem o mesmo nome desde a 1.0.1.
 * **Compartilhar como texto** troca códigos como `&frac12;` pelo símbolo e tira comentários e linhas `[nome]: endereço`, como a leitura.
 * **Versões anteriores**: ao salvar uma edição, o estado de antes vai para `_sistema/versoes/<id>/`, em Markdown comum. Ficam as
   5 últimas, por decisão de projeto em 24/12/2026. Marcar uma tarefa ou consertar um link não gera versão. Uma nota sem `id`
-  ganha um na primeira edição. Excluir uma versão é definitivo, a única exclusão de verdade que o app faz na wiki.
+  ganha um na primeira edição. Excluir uma versão é definitivo, a única exclusão de verdade que o app faz na pasta das notas.
 * **PDF de uma nota** é desenhado pelo próprio app (`NotaEmPdf.kt`) e fica no cache por até um dia.
 * **Temporizador**: no modo cozinha, os tempos do texto viram links que pedem ao Relógio do aparelho um temporizador. Em
   "10 a 15 minutos" vale o menor.
 * **Trocar uma tag** muda todos os documentos que a usam, menos os da lixeira e as versões anteriores.
 * **Juntar notas**: a principal guarda ID, tipo e campos; as outras viram seções `##`, com os campos em lista. Os anexos são
-  copiados e ganham IDs novos, e as notas originais vão inteiras para a lixeira. Os links de toda a wiki são refeitos.
+  copiados e ganham IDs novos, e as notas originais vão inteiras para a lixeira. Os links de todas as notas são refeitos.
 * **Separar uma seção**: a nota nova vai para a caixa de entrada, com cópia dos anexos citados e as mesmas tags. No lugar da
   seção fica um link em cartão. Nos dois casos, a nota de antes fica nas versões anteriores.
 * **Atalhos do ícone** (`res/xml/atalhos.xml`) esperam a recuperação do rascunho e não substituem uma nota em edição.

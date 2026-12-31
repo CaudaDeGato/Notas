@@ -78,8 +78,8 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.notas.offline.ArquivoAberto
 import com.notas.offline.Miniaturas
 import com.notas.offline.R
-import com.notas.offline.WikiViewModel
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.NotasViewModel
+import com.notas.offline.arquivos.Caminho
 import com.notas.offline.indexgraph.ConteudoDeTexto
 import com.notas.offline.indexgraph.TipoDeArquivo
 import kotlinx.coroutines.Dispatchers
@@ -87,10 +87,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Chave da foto que se expande até a tela cheia. */
-fun chaveDoArquivo(caminho: CaminhoWiki): Any = "arquivo ${caminho.texto}"
+fun chaveDoArquivo(caminho: Caminho): Any = "arquivo ${caminho.texto}"
 
 @Composable
-fun TelaArquivo(aberto: ArquivoAberto, modelo: WikiViewModel) {
+fun TelaArquivo(aberto: ArquivoAberto, modelo: NotasViewModel) {
     when (aberto.tipo) {
         TipoDeArquivo.IMAGEM -> MolduraDoArquivo(aberto, modelo) { VerImagem(aberto.caminho, modelo) }
         TipoDeArquivo.VIDEO, TipoDeArquivo.AUDIO -> Tocador(aberto, modelo)
@@ -103,7 +103,7 @@ fun TelaArquivo(aberto: ArquivoAberto, modelo: WikiViewModel) {
 /** Barra comum a todos os arquivos, sempre com o botão de abrir com outro app. */
 @Composable
 fun MolduraDoArquivo(
-    aberto: ArquivoAberto, modelo: WikiViewModel, legenda: String? = null, acoes: @Composable () -> Unit = {}, conteudo: @Composable () -> Unit,
+    aberto: ArquivoAberto, modelo: NotasViewModel, legenda: String? = null, acoes: @Composable () -> Unit = {}, conteudo: @Composable () -> Unit,
 ) = Surface(
     Modifier.fillMaxSize().fundoDoVoo(MaterialTheme.colorScheme.surface), color = Color.Transparent, contentColor = MaterialTheme.colorScheme.onSurface,
 ) {
@@ -122,7 +122,7 @@ fun MolduraDoArquivo(
 fun Aviso(texto: String) = Box(Modifier.padding(24.dp)) { Texto(texto) }
 
 /** Mostra a lista de aplicativos, em vez de ir direto ao padrão, para dar para escolher sempre. */
-suspend fun abrirFora(contexto: Context, modelo: WikiViewModel, caminho: CaminhoWiki) {
+suspend fun abrirFora(contexto: Context, modelo: NotasViewModel, caminho: Caminho) {
     val endereco = modelo.enderecoDe(caminho) ?: return modelo.avisar("Arquivo não encontrado: ${caminho.nome}")
     val tipo = MimeTypeMap.getSingleton().getMimeTypeFromExtension(caminho.extensao)
         ?: if (TipoDeArquivo.de(caminho.nome).temTexto) "text/plain" else "*/*"
@@ -136,7 +136,7 @@ suspend fun abrirFora(contexto: Context, modelo: WikiViewModel, caminho: Caminho
 
 /** Com [origem], a foto acompanha o cartão até a nota. Com [propria], ela é que se expande até a tela cheia. Não ocupa espaço quando o arquivo não tem imagem para mostrar. */
 @Composable
-fun Miniatura(caminho: CaminhoWiki, versao: Long, modelo: WikiViewModel, modifier: Modifier = Modifier, origem: Origem? = null, propria: Origem? = null) {
+fun Miniatura(caminho: Caminho, versao: Long, modelo: NotasViewModel, modifier: Modifier = Modifier, origem: Origem? = null, propria: Origem? = null) {
     if (!Miniaturas.existePara(caminho.nome)) return
     val imagem by produceState(modelo.miniaturaPronta(caminho, versao), caminho, versao) { value = modelo.miniatura(caminho, versao) }
     val surgiu by surgimento(imagem)
@@ -150,7 +150,7 @@ fun Miniatura(caminho: CaminhoWiki, versao: Long, modelo: WikiViewModel, modifie
 }
 
 @Composable
-private fun VerImagem(caminho: CaminhoWiki, modelo: WikiViewModel) {
+private fun VerImagem(caminho: Caminho, modelo: NotasViewModel) {
     val lida by produceState<Result<Drawable?>?>(null, caminho) { value = Result.success(modelo.desenhoDe(caminho)) }
     val voo = LocalVoo.current
     // A foto de onde a tela saiu aparece enquanto a inteira é lida.
@@ -222,7 +222,7 @@ private fun VerImagem(caminho: CaminhoWiki, modelo: WikiViewModel) {
 private class Preparado(val linhas: List<String>, val tabela: List<List<String>>?, val cortado: Boolean)
 
 @Composable
-private fun VerTexto(aberto: ArquivoAberto, modelo: WikiViewModel) {
+private fun VerTexto(aberto: ArquivoAberto, modelo: NotasViewModel) {
     val lido by produceState<Result<Preparado?>?>(null, aberto) {
         val texto = modelo.textoDe(aberto.caminho)
         value = Result.success(texto?.let {

@@ -46,9 +46,9 @@ import com.notas.offline.editorreader.ESPACO_DA_LISTA
 import com.notas.offline.editorreader.coresDaLista
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.notas.offline.EstadoWiki
+import com.notas.offline.EstadoNotas
 import com.notas.offline.R
-import com.notas.offline.WikiViewModel
+import com.notas.offline.NotasViewModel
 import com.notas.offline.editorreader.ItemDeMenu
 import com.notas.offline.editorreader.Menu
 import com.notas.offline.editorreader.PainelComLista
@@ -57,7 +57,7 @@ import com.notas.offline.indexgraph.Documento
 
 /** Toma o lugar das abas enquanto há notas marcadas. */
 @Composable
-fun BarraDaSelecao(estado: EstadoWiki, modelo: WikiViewModel, ativa: Boolean) {
+fun BarraDaSelecao(estado: EstadoNotas, modelo: NotasViewModel, ativa: Boolean) {
     var menu by remember { mutableStateOf(false) }
     var marcando by rememberSaveable { mutableStateOf(false) }
     var excluindo by rememberSaveable { mutableStateOf(false) }
@@ -144,7 +144,7 @@ fun BarraDaSelecao(estado: EstadoWiki, modelo: WikiViewModel, ativa: Boolean) {
 }
 
 @Composable
-fun TelaLixeira(documentos: List<Documento>, modelo: WikiViewModel) {
+fun TelaLixeira(documentos: List<Documento>, modelo: NotasViewModel) {
     Surface(Modifier.fillMaxSize()) {
         Box {
             PainelComLista("Lixeira", "Fechar", modelo::fecharLixeira) {

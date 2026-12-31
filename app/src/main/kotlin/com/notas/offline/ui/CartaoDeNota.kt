@@ -50,10 +50,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.notas.offline.Aparencia
 import com.notas.offline.CorDaNota
-import com.notas.offline.EstadoWiki
+import com.notas.offline.EstadoNotas
 import com.notas.offline.Miniaturas
 import com.notas.offline.R
-import com.notas.offline.WikiViewModel
+import com.notas.offline.NotasViewModel
 import com.notas.offline.editorreader.Separador
 import com.notas.offline.indexgraph.Achado
 import com.notas.offline.indexgraph.ComecoDaNota
@@ -72,18 +72,18 @@ internal val CONTORNO_DA_INVERTIDA = 3.dp
  * cartão mostra o começo do texto. Em uma busca, mostra o trecho achado.
  */
 @Composable
-fun CartaoDeNota(achado: Achado, mesmaAltura: Boolean, estado: EstadoWiki, modelo: WikiViewModel, detalhe: String, modifier: Modifier = Modifier) =
+fun CartaoDeNota(achado: Achado, mesmaAltura: Boolean, estado: EstadoNotas, modelo: NotasViewModel, detalhe: String, modifier: Modifier = Modifier) =
     ComCorDaNota(achado.documento, estado) { propria -> Cartao(achado, propria, mesmaAltura, estado, modelo, detalhe, modifier) }
 
 /** A cor própria da nota, se tiver. A marcada fica nas cores do app, como todas as outras marcadas. */
 @Composable
-internal fun ComCorDaNota(documento: Documento, estado: EstadoWiki, conteudo: @Composable (CorDaNota?) -> Unit) {
+internal fun ComCorDaNota(documento: Documento, estado: EstadoNotas, conteudo: @Composable (CorDaNota?) -> Unit) {
     val propria = documento.id?.let { estado.cores[it.texto] }?.takeIf { documento.caminho !in estado.selecao }
     ComCores(propria?.esquema ?: MaterialTheme.colorScheme) { conteudo(propria) }
 }
 
 @Composable
-private fun Cartao(achado: Achado, propria: CorDaNota?, mesmaAltura: Boolean, estado: EstadoWiki, modelo: WikiViewModel, detalhe: String, modifier: Modifier) {
+private fun Cartao(achado: Achado, propria: CorDaNota?, mesmaAltura: Boolean, estado: EstadoNotas, modelo: NotasViewModel, detalhe: String, modifier: Modifier) {
     val documento = achado.documento
     val vibrar = LocalHapticFeedback.current
     val cores = MaterialTheme.colorScheme
@@ -150,7 +150,7 @@ private fun Cartao(achado: Achado, propria: CorDaNota?, mesmaAltura: Boolean, es
 }
 
 @Composable
-private fun Capa(documento: Documento, nome: String, mesmaAltura: Boolean, modelo: WikiViewModel, origem: Origem?) {
+private fun Capa(documento: Documento, nome: String, mesmaAltura: Boolean, modelo: NotasViewModel, origem: Origem?) {
     val caminho = if (documento.temPasta) documento.caminho / nome else documento.caminho
     val imagem by produceState(modelo.miniaturaPronta(caminho, documento.modificadoEmMs, capa = true), caminho, documento.modificadoEmMs) { value = modelo.miniatura(caminho, documento.modificadoEmMs, capa = true) }
     // As medidas guardadas com a foto evitam que o Mural mude de lugar quando a imagem chega.

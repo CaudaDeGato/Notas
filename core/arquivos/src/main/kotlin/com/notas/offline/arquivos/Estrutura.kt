@@ -1,12 +1,14 @@
 package com.notas.offline.arquivos
 
-/** Pastas e nomes fixos da raiz da wiki (seção 2.1 da especificação). */
-object EstruturaWiki {
-    val CAIXA_DE_ENTRADA = CaminhoWiki.de("caixa-de-entrada")
-    val ITENS = CaminhoWiki.de("itens")
-    val NOTAS = CaminhoWiki.de("notas")
-    val LIXEIRA = CaminhoWiki.de("lixeira")
-    val SISTEMA = CaminhoWiki.de("_sistema")
+import java.io.IOException
+
+/** Pastas e nomes fixos da raiz das notas (seção 2.1 da especificação). */
+object Estrutura {
+    val CAIXA_DE_ENTRADA = Caminho.de("caixa-de-entrada")
+    val ITENS = Caminho.de("itens")
+    val NOTAS = Caminho.de("notas")
+    val LIXEIRA = Caminho.de("lixeira")
+    val SISTEMA = Caminho.de("_sistema")
     val LOGS = SISTEMA / "logs"
     val TEMPLATES = SISTEMA / "templates"
 
@@ -16,7 +18,7 @@ object EstruturaWiki {
     /** Buscas que o usuário guardou. */
     val BUSCAS = SISTEMA / "buscas.json"
 
-    /** IDs das notas fixadas no topo da Wiki. */
+    /** IDs das notas fixadas no topo das listas. */
     val FIXADAS = SISTEMA / "fixadas.json"
 
     /** Cor própria de cada nota, por ID. */
@@ -28,6 +30,9 @@ object EstruturaWiki {
     /** O que sobrou das pastas que voltaram a ser notas soltas. */
     val MIGRACAO = SISTEMA / "migracao"
 
+    /** Vazio. Diz ao Android para não mostrar na galeria as fotos e os vídeos desta pasta nem das de dentro dela. */
+    val FORA_DA_GALERIA = Caminho.de(".nomedia")
+
     const val NOTA = "nota.md"
     const val META = "meta.json"
     const val DERIVADOS = "derivados"
@@ -36,5 +41,10 @@ object EstruturaWiki {
     /** Cria só o que falta; nunca altera o que já está na pasta escolhida. */
     fun garantir(ops: OperacoesArquivo) {
         listOf(CAIXA_DE_ENTRADA, ITENS, NOTAS, LIXEIRA, LOGS, TEMPLATES).forEach(ops::criarPasta)
+        try {
+            if (ops.info(FORA_DA_GALERIA) == null) ops.criar(FORA_DA_GALERIA) {}
+        } catch (_: IOException) {
+            // Um armazenamento que recusa esse nome não pode impedir o uso das notas.
+        }
     }
 }

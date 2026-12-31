@@ -1,7 +1,7 @@
 package com.notas.offline.indexgraph
 
-import com.notas.offline.arquivos.CaminhoWiki
-import com.notas.offline.arquivos.EstruturaWiki
+import com.notas.offline.arquivos.Caminho
+import com.notas.offline.arquivos.Estrutura
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -11,7 +11,7 @@ import kotlin.math.sqrt
 /** Quem liga a quem, pelos IDs. Um link para um anexo conta como link para o documento dele. */
 class Ligacoes(private val catalogo: Catalogo) {
     /** Pares de caminhos, sem repetição e sem ligações de um documento com ele mesmo. */
-    val arestas: Set<Pair<CaminhoWiki, CaminhoWiki>> = buildSet {
+    val arestas: Set<Pair<Caminho, Caminho>> = buildSet {
         catalogo.documentos.forEach { de ->
             de.links.forEach { link ->
                 val para = link.id?.let(catalogo::abrir)
@@ -22,7 +22,7 @@ class Ligacoes(private val catalogo: Catalogo) {
     private val saem = arestas.map { it.first }.toSet()
     private val chegam = arestas.map { it.second }.toSet()
 
-    /** Sem nenhuma ligação com o resto da wiki. */
+    /** Sem nenhuma ligação com o resto das notas. */
     fun ehIlha(doc: Documento) = doc.caminho !in saem && doc.caminho !in chegam
 
     /** Outros apontam para ele, mas ele não leva a lugar nenhum. */
@@ -37,7 +37,7 @@ data class No(
     val documento: Documento? = null,
     val quebrado: Boolean = false,
     /** Original de um item, ou o `ocr.txt` com o texto extraído dele. */
-    val arquivo: CaminhoWiki? = null,
+    val arquivo: Caminho? = null,
 )
 
 /** Nós e ligações por índice, prontos para desenhar. */
@@ -63,7 +63,7 @@ data class Grafo(val nos: List<No>, val arestas: List<Pair<Int, Int>>) {
             }
             if (comArquivos) documentos.filter { it.temPasta }.forEach { doc ->
                 val extraidos = TextoPorArquivo.separar(doc.textoExtraido).keys
-                val texto = doc.caminho / EstruturaWiki.DERIVADOS / EstruturaWiki.TEXTO_EXTRAIDO
+                val texto = doc.caminho / Estrutura.DERIVADOS / Estrutura.TEXTO_EXTRAIDO
                 doc.arquivos.forEach { nome ->
                     val arquivo = doc.caminho / nome
                     nos[arquivo.texto] = No(arquivo.texto, nome, arquivo = arquivo)
@@ -87,7 +87,7 @@ data class Grafo(val nos: List<No>, val arestas: List<Pair<Int, Int>>) {
         }
 
         /** Documentos a até [graus] ligações de [centro]. */
-        fun vizinhos(catalogo: Catalogo, centro: CaminhoWiki, graus: Int): Set<CaminhoWiki> {
+        fun vizinhos(catalogo: Catalogo, centro: Caminho, graus: Int): Set<Caminho> {
             val arestas = Ligacoes(catalogo).arestas
             var vistos = setOf(centro)
             repeat(graus) {
@@ -112,7 +112,7 @@ object Disposicao {
             pos[2 * i + 1] = (raio * sin(angulo)).toFloat()
         }
         if (n < 2) return pos
-        // O custo cresce com o quadrado dos nós; wikis grandes recebem menos passos.
+        // O custo cresce com o quadrado dos nós; pastas grandes recebem menos passos.
         val passos = (30_000_000L / (n.toLong() * n)).coerceIn(20, 300).toInt()
         val forca = FloatArray(n * 2)
         for (passo in 0 until passos) {

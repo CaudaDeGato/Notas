@@ -18,7 +18,7 @@
 
 ## 2. Estrutura de Diretórios e Convenções
 
-### 2.1 Hierarquia na raiz da wiki
+### 2.1 Hierarquia na raiz das notas
 * `caixa-de-entrada/` — capturas rápidas e itens ainda sem triagem.
 * `itens/` — subpastas individuais para itens com mídia ou anexos, contendo:
   * `nota.md` (conteúdo principal em Markdown).
@@ -28,11 +28,12 @@
 * `notas/` — notas puramente textuais que não exigem subpasta própria.
 * `lixeira/` — itens removidos pelo app (com aviso e checagem prévia de referências ativas antes da exclusão).
 * `_sistema/` — índice de busca, cache do grafo, logs de auditoria (`_sistema/logs/`) e templates personalizados (`_sistema/templates/`). **Nunca** é a única cópia de um dado do usuário.
-* **Pasta separada de backups:** Diretório externo e isolado, escolhido via SAF fora da raiz ativa da wiki, dedicado exclusivamente aos pacotes `.zip` semanais.
+* `.nomedia` — arquivo vazio que mantém as fotos e os vídeos das notas fora da galeria do celular.
+* **Pasta separada de backups:** Diretório externo e isolado, escolhido via SAF fora da raiz ativa das notas, dedicado exclusivamente aos pacotes `.zip` semanais.
 
 ### 2.2 Convenções de nomenclatura
 * **Delimitador `--`:** Dois traços seguidos separam o nome base (que pode conter hífens simples `-`) de sufixos como data, versão ou contexto.
-  * Exemplos: `geladeira-brastemp--2026-03-10`, `wiki-backup--2026-12-20.zip`, `reconciliacao--2026-12-20.jsonl`.
+  * Exemplos: `geladeira-brastemp--2026-03-10`, `notas-backup--2026-12-20.zip`, `reconciliacao--2026-12-20.jsonl`.
   * Datas sempre no formato `aaaa-mm-dd` para garantir ordenação cronológica natural.
 * **Identidade estável:** Cada item e cada anexo possui um ID interno persistente (`itm_...`, `att_...`), pareado com rótulo legível e pista de contingência (`ultimo_nome_conhecido`).
 * **Reconstrução:** Caso `_sistema/` seja apagado ou corrompido, o app reconstrói todo o índice e o grafo a partir dos arquivos em disco.
@@ -98,7 +99,7 @@ Cada linha JSON registra:
 ## 4. Motor de Reconciliação e Tratamento de Conflitos
 
 ### 4.1 Detecção em 3 camadas
-Ao varrer a raiz da wiki em busca de alterações externas (*Meus Arquivos*, PC ou cópias manuais):
+Ao varrer a raiz das notas em busca de alterações externas (*Meus Arquivos*, PC ou cópias manuais):
 1. **ID estável intacto:** Atualiza automaticamente o caminho atual e `ultimo_nome_conhecido`.
 2. **Assinatura de conteúdo (hash + tamanho):** Cruza arquivos movidos/renomeados sem metadado atualizado para sugerir vínculo com o item original.
 3. **Heurística de nome e vizinhança:** Para arquivos novos jogados manualmente, cruza data, extensão, delimitador `--` e pasta pai para propor correspondência.
@@ -155,7 +156,7 @@ Os templates são esqueletos Markdown + campos estruturados leves em `meta.json`
 ### 7.1 Leitura e edição
 * **Leitura:** Checklists interativos, OCR colapsável, *backlinks* ("referenciado em"), lista de anexos da pasta e distinção visual entre links internos e externos.
 * **Editor:** Modo foco, prévia lado a lado em telas largas/DeX, copiar/colar de mídia e inserção rápida de links via `[[` ou `+ Link` (inline ou cartão).
-* **Privacidade seletiva:** Camada opcional de cofre/criptografia apenas para itens marcados com `privado: true`, mantendo o restante da wiki em texto aberto.
+* **Privacidade seletiva:** Camada opcional de cofre/criptografia apenas para itens marcados com `privado: true`, mantendo o restante das notas em texto aberto.
 
 ### 7.2 Busca avançada (offline e reconstruível)
 * **Escopo e localização:** `pasta:itens`, `pasta:notas`, `pasta:caixa-de-entrada`, `pasta:lixeira`, `conflito:sim`.
@@ -169,11 +170,11 @@ Os templates são esqueletos Markdown + campos estruturados leves em `meta.json`
 ## 8. Backup, Retenção e Integridade
 
 * **Cadência e lembrete:** Backup **manual semanal**, com notificação local recorrente (*Fazer backup agora*, *Adiar*, *Dispensar*).
-* **Local de armazenamento:** **Pasta separada** escolhida via SAF, isolada da árvore ativa da wiki.
-* **Política de retenção:** **Nunca apagar backups automaticamente.** Todos os arquivos `wiki-backup--aaaa-mm-dd.zip` permanecem salvos até remoção manual pelo usuário.
-* **Formato e escrita atômica:** Arquivo único `.zip` contendo toda a estrutura da wiki + `manifesto.sha256` na raiz interna. Gravado primeiro como `.tmp`, validado e só então renomeado para o `.zip` final; o lembrete semanal só é concluído após a validação.
+* **Local de armazenamento:** **Pasta separada** escolhida via SAF, isolada da árvore ativa das notas.
+* **Política de retenção:** **Nunca apagar backups automaticamente.** Todos os arquivos `notas-backup--aaaa-mm-dd.zip` permanecem salvos até remoção manual pelo usuário.
+* **Formato e escrita atômica:** Arquivo único `.zip` contendo toda a estrutura das notas + `manifesto.sha256` na raiz interna. Gravado primeiro como `.tmp`, validado e só então renomeado para o `.zip` final; o lembrete semanal só é concluído após a validação.
 * **Fluxo de importação e restauração:**
-  1. Localiza `manifesto.sha256` e recalcula o hash SHA-256 de cada arquivo **antes** de tocar na wiki ativa.
+  1. Localiza `manifesto.sha256` e recalcula o hash SHA-256 de cada arquivo **antes** de tocar na pasta ativa das notas.
   2. **Tudo confere:** Restaura arquivos, reconstrói `_sistema/` se necessário e exibe resumo.
   3. **Divergência de hash:** Bloqueia substituição automática, lista arquivos afetados e oferece **Cancelar** ou **Modo recuperação** (extrair apenas arquivos íntegros em pasta separada).
   4. **ZIP sem `manifesto.sha256`:** Exibe alerta de ausência de conferência por hash e exige confirmação explícita.
@@ -184,9 +185,9 @@ Os templates são esqueletos Markdown + campos estruturados leves em `meta.json`
 
 * **Barra inferior flutuante (alcance do polegar):**
   1. **Entrada:** Só a `caixa-de-entrada/`, com contador e seleção para triagem. O app abre aqui.
-  2. **Wiki / Busca:** Busca avançada, chips rápidos, buscas salvas e filtros.
+  2. **Notas / Busca:** Busca avançada, chips rápidos, buscas salvas e filtros.
   3. **Pendências:** Contador e lista de conflitos adiados, links quebrados, hashes divergentes e itens órfãos.
-  4. **Ajustes / Backup:** Pasta da wiki (SAF), pasta isolada de backups, histórico de `.zip` e status do índice em `_sistema/`.
+  4. **Ajustes / Backup:** Pasta das notas (SAF), pasta isolada de backups, histórico de `.zip` e status do índice em `_sistema/`.
 * **Ação flutuante de captura:** Foto/scanner, nota de voz ou nova nota.
 
 ---
@@ -196,12 +197,12 @@ Os templates são esqueletos Markdown + campos estruturados leves em `meta.json`
 ### 10.1 Módulos Gradle
 | Módulo | Responsabilidade principal | Relação com a fonte da verdade |
 | :--- | :--- | :--- |
-| `:core:saf` | Permissões persistentes, leitura/escrita atômica (`.tmp` → rename), listagem | Lê/escreve direto na raiz da wiki e na pasta separada de backups |
+| `:core:saf` | Permissões persistentes, leitura/escrita atômica (`.tmp` → rename), listagem | Lê/escreve direto na raiz das notas e na pasta separada de backups |
 | `:core:sync-reconcile` | Varredura em 3 camadas, detecção de conflitos, fila de pendências, auditoria | Cruza disco com cache em `_sistema/`; nunca apaga sozinho |
 | `:core:index-graph` | Parser de `nota.md`/`meta.json`/links com recorte, FTS/filtros, grafo | 100% reconstruível a partir dos arquivos |
 | `:feature:capture-ocr` | Share Sheet, scanner, fila de OCR local + melhoria online no Wi-Fi, `derivados/` | Preserva originais intactos |
 | `:feature:editor-reader` | Templates (`receita`, `manual`), escalonador de porções, checklists, cofre | Escreve `.md` + `meta.json` com bloqueio em conflitos |
-| `:feature:backup` | `wiki-backup--aaaa-mm-dd.zip` + `manifesto.sha256`, lembrete, recuperação | Nunca apaga backups automaticamente |
+| `:feature:backup` | `notas-backup--aaaa-mm-dd.zip` + `manifesto.sha256`, lembrete, recuperação | Nunca apaga backups automaticamente |
 
 ### 10.2 Sequência recomendada de desenvolvimento
 1. **Fundação SAF + escrita atômica + parser de `meta.json`/links.**

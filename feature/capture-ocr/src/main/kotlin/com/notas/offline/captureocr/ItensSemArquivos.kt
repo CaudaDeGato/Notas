@@ -1,15 +1,15 @@
 package com.notas.offline.captureocr
 
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.arquivos.Caminho
 import com.notas.offline.arquivos.EscritaAtomica
-import com.notas.offline.arquivos.EstruturaWiki
+import com.notas.offline.arquivos.Estrutura
 import com.notas.offline.arquivos.OperacoesArquivo
 import com.notas.offline.arquivos.Precondicao
 import com.notas.offline.arquivos.lerBytes
 import com.notas.offline.arquivos.lerTexto
 import com.notas.offline.arquivos.sha256
 import com.notas.offline.indexgraph.Frontmatter
-import com.notas.offline.indexgraph.LeitorDaWiki
+import com.notas.offline.indexgraph.LeitorDasNotas
 import com.notas.offline.indexgraph.LeituraMeta
 import com.notas.offline.indexgraph.MetaJson
 import com.notas.offline.indexgraph.Montagem
@@ -24,39 +24,39 @@ import java.io.IOException
 class ItensSemArquivos(private val ops: OperacoesArquivo, private val escrita: EscritaAtomica) {
 
     /** Devolve se terminou. O documento de [emUso] espera uma próxima vez. */
-    fun corrigir(emUso: Set<CaminhoWiki> = emptySet()): Boolean {
+    fun corrigir(emUso: Set<Caminho> = emptySet()): Boolean {
         var terminou = true
         fun tentar(acao: () -> Unit) = try { acao() } catch (_: IOException) { terminou = false }
 
-        ops.listar(EstruturaWiki.MIGRACAO).filter { it.ehPasta }.forEach { tentar { soltar(it.caminho) } }
-        val pastas = ops.listar(EstruturaWiki.ITENS).filter { it.ehPasta }.map { it.caminho }.filter(::soTemTexto)
+        ops.listar(Estrutura.MIGRACAO).filter { it.ehPasta }.forEach { tentar { soltar(it.caminho) } }
+        val pastas = ops.listar(Estrutura.ITENS).filter { it.ehPasta }.map { it.caminho }.filter(::soTemTexto)
         if (pastas.isEmpty()) return terminou
         // Duas versões do mesmo documento são resolvidas pela pessoa, em Pendências.
-        val repetidos = LeitorDaWiki(ops).ler().documentos.groupBy { it.id }.filterValues { it.size > 1 }.values.flatten().map { it.caminho }.toSet()
+        val repetidos = LeitorDasNotas(ops).ler().documentos.groupBy { it.id }.filterValues { it.size > 1 }.values.flatten().map { it.caminho }.toSet()
         pastas.filter { it !in repetidos }.forEach { pasta ->
             if (emUso.any { it.dentroDe(pasta) }) terminou = false
             else tentar {
                 if (textoSolto(pasta) != null) {
-                    ops.criarPasta(EstruturaWiki.MIGRACAO)
-                    soltar(ops.moverComNomeLivre(pasta, EstruturaWiki.MIGRACAO))
+                    ops.criarPasta(Estrutura.MIGRACAO)
+                    soltar(ops.moverComNomeLivre(pasta, Estrutura.MIGRACAO))
                 }
             }
         }
         return terminou
     }
 
-    private fun soTemTexto(pasta: CaminhoWiki): Boolean = ops.listar(pasta).let { conteudo ->
-        conteudo.none { it.ehPasta } && conteudo.map { it.caminho.nome }.toSet() == setOf(EstruturaWiki.NOTA, EstruturaWiki.META)
+    private fun soTemTexto(pasta: Caminho): Boolean = ops.listar(pasta).let { conteudo ->
+        conteudo.none { it.ehPasta } && conteudo.map { it.caminho.nome }.toSet() == setOf(Estrutura.NOTA, Estrutura.META)
     }
 
     /** Leva a nota de uma pasta já em `_sistema/migracao/` para `notas/`. Ficam lá o `meta.json` e uma cópia do texto de antes. */
-    private fun soltar(pasta: CaminhoWiki) {
+    private fun soltar(pasta: Caminho) {
         val copia = pasta / COPIA
         // Uma cópia pela metade não tem nada que não esteja na nota; a recuperação comum esperaria por alguém.
         val incompleta = pasta / (COPIA + EscritaAtomica.SUFIXO_NOVO)
         if (ops.info(incompleta) != null && ops.info(copia) == null) ops.excluirArquivo(incompleta)
         escrita.recuperarPasta(pasta)
-        val nota = pasta / EstruturaWiki.NOTA
+        val nota = pasta / Estrutura.NOTA
         if (ops.info(nota) != null) {
             val bytes = ops.lerBytes(nota)
             // Se a cópia já é diferente, o cabeçalho foi completado antes da interrupção.
@@ -68,13 +68,13 @@ class ItensSemArquivos(private val ops: OperacoesArquivo, private val escrita: E
             }
             if ("${pasta.nome}.md" != nota.nome) ops.renomear(nota, "${pasta.nome}.md")
         }
-        ops.listar(pasta).firstOrNull { !it.ehPasta && it.caminho.extensao == "md" }?.let { ops.moverComNomeLivre(it.caminho, EstruturaWiki.NOTAS) }
+        ops.listar(pasta).firstOrNull { !it.ehPasta && it.caminho.extensao == "md" }?.let { ops.moverComNomeLivre(it.caminho, Estrutura.NOTAS) }
     }
 
     /** O arquivo da nota sem depender da pasta, ou nulo se alguma coisa se perderia. */
-    private fun textoSolto(pasta: CaminhoWiki): String? {
-        val nota = pasta / EstruturaWiki.NOTA
-        val arquivoMeta = pasta / EstruturaWiki.META
+    private fun textoSolto(pasta: Caminho): String? {
+        val nota = pasta / Estrutura.NOTA
+        val arquivoMeta = pasta / Estrutura.META
         val bytes = ops.lerBytes(nota)
         val texto = bytes.toString(Charsets.UTF_8)
         if (!texto.toByteArray(Charsets.UTF_8).contentEquals(bytes)) return null
@@ -83,14 +83,14 @@ class ItensSemArquivos(private val ops: OperacoesArquivo, private val escrita: E
         val lida = Frontmatter.ler(texto)
         val cabecalho = meta.paraNotaSolta(lida, notaMaisNova) ?: return null
         // Os endereços relativos foram escritos para uma pasta de `itens/`.
-        val origem = EstruturaWiki.ITENS / pasta.nome
+        val origem = Estrutura.ITENS / pasta.nome
         if (Montagem.citados(cabecalho.corpo, origem).any { it.dentroDe(origem) }) return null
-        val corpo = Montagem.mudarDePasta(lida.corpo, origem, EstruturaWiki.NOTAS)
+        val corpo = Montagem.mudarDePasta(lida.corpo, origem, Estrutura.NOTAS)
         // Remontar o arquivo pode trocar as quebras de linha do cabeçalho; sem mudança, vale o texto lido.
         return if (cabecalho === lida && corpo == lida.corpo) texto else cabecalho.comCorpo(corpo).toString()
     }
 
-    private fun CaminhoWiki.dentroDe(pasta: CaminhoWiki) = texto.startsWith(pasta.texto + "/")
+    private fun Caminho.dentroDe(pasta: Caminho) = texto.startsWith(pasta.texto + "/")
 
     private companion object {
         const val COPIA = "nota.antes.txt"
@@ -98,7 +98,7 @@ class ItensSemArquivos(private val ops: OperacoesArquivo, private val escrita: E
 }
 
 /** Move para [destino] sem substituir nada: se o nome já existir lá, ganha um número. */
-internal fun OperacoesArquivo.moverComNomeLivre(origem: CaminhoWiki, destino: CaminhoWiki): CaminhoWiki {
+internal fun OperacoesArquivo.moverComNomeLivre(origem: Caminho, destino: Caminho): Caminho {
     val ehPasta = info(origem)?.ehPasta ?: throw IOException("Não encontrado: $origem")
     val base = if (ehPasta) origem.nome else origem.nome.substringBeforeLast('.')
     val extensao = origem.nome.removePrefix(base)

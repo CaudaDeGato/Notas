@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.dp
 import com.notas.offline.AnexoVisto
 import com.notas.offline.NotaAberta
 import com.notas.offline.R
-import com.notas.offline.WikiViewModel
+import com.notas.offline.NotasViewModel
 import com.notas.offline.editorreader.dataOuNulo
 import com.notas.offline.editorreader.porExtenso
 import com.notas.offline.indexgraph.Documento
@@ -126,7 +126,7 @@ fun TopoDaNota(nota: NotaAberta, porcoes: Int?, mudarPorcoes: (Int) -> Unit, coz
 
 /** Fora do cartão da nota, na largura dele: tags, arquivos e as notas que levam a esta. */
 @Composable
-fun RodapeDaNota(nota: NotaAberta, referencias: List<Documento>, modelo: WikiViewModel, abrirFora: (AnexoVisto) -> Unit, abrir: (Documento) -> Unit) {
+fun RodapeDaNota(nota: NotaAberta, referencias: List<Documento>, modelo: NotasViewModel, abrirFora: (AnexoVisto) -> Unit, abrir: (Documento) -> Unit) {
     if (!temRodape(nota, referencias)) return
     val recuo = Modifier.padding(horizontal = 16.dp) // alinha com o texto da nota
     Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -171,7 +171,7 @@ private fun Etiqueta(texto: String) = Surface(
 ) { Text(texto, Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge) }
 
 @Composable
-private fun CartaoAnexo(anexo: AnexoVisto, texto: String?, modelo: WikiViewModel, forma: Shape, abrirFora: () -> Unit) {
+private fun CartaoAnexo(anexo: AnexoVisto, texto: String?, modelo: NotasViewModel, forma: Shape, abrirFora: () -> Unit) {
     var aberto by rememberSaveable(anexo.caminho.texto) { mutableStateOf(false) }
     val foto = rememberOrigem(chaveDoArquivo(anexo.caminho).takeIf { TipoDeArquivo.de(anexo.caminho.nome) == TipoDeArquivo.IMAGEM }, marca = "anexo")
     Card(Modifier.fillMaxWidth(), shape = forma, colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.onSurface)) {

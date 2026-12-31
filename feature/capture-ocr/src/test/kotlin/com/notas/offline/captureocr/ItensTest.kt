@@ -1,11 +1,11 @@
 package com.notas.offline.captureocr
 
 import com.notas.offline.arquivos.ArquivosEmDisco
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.arquivos.Caminho
 import com.notas.offline.arquivos.EscritaAtomica
-import com.notas.offline.arquivos.EstruturaWiki
+import com.notas.offline.arquivos.Estrutura
 import com.notas.offline.indexgraph.Area
-import com.notas.offline.indexgraph.LeitorDaWiki
+import com.notas.offline.indexgraph.LeitorDasNotas
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,9 +26,9 @@ class ItensTest {
     private val escrita by lazy { EscritaAtomica(ops) }
     private val itens by lazy { Itens(ops, escrita, Clock.fixed(Instant.parse("2026-12-23T12:00:00Z"), ZoneOffset.UTC)) }
     private fun foto(nome: String = "foto.jpg", vararg bytes: Byte = byteArrayOf(1, 2, 3)) = Entrada(nome) { bytes.inputStream() }
-    private fun catalogo() = LeitorDaWiki(ops).ler()
+    private fun catalogo() = LeitorDasNotas(ops).ler()
 
-    @Before fun preparar() = EstruturaWiki.garantir(ops)
+    @Before fun preparar() = Estrutura.garantir(ops)
 
     @Test fun `captura com foto cria pasta, original intacto e identidade`() {
         val nota = itens.criarComAnexos("Etiqueta da geladeira", "ver modelo", mapOf("origem_url" to "https://exemplo.com"), listOf(foto(), foto(bytes = byteArrayOf(9))))
@@ -43,7 +43,7 @@ class ItensTest {
 
     @Test fun `anexar a uma nota solta mantem id, texto e campos`() {
         File(raiz, "notas/bolo.md").writeText("---\nid: itm_bolo\ntitulo: Bolo\ntipo: receita\nporcoes: 4\ntags: [doce]\n---\ncorpo")
-        val (nota, nomes) = itens.anexar(CaminhoWiki.de("notas/bolo.md"), listOf(foto("Minha foto.jpg")))
+        val (nota, nomes) = itens.anexar(Caminho.de("notas/bolo.md"), listOf(foto("Minha foto.jpg")))
         assertEquals("itens/bolo/nota.md", nota.texto)
         assertEquals(listOf("Minha foto.jpg"), nomes)
         assertFalse(File(raiz, "notas/bolo.md").exists())
@@ -74,7 +74,7 @@ class ItensTest {
         File(raiz, "lixeira/bolo.md").writeText("# Bolo velho")
         File(raiz, "notas/bolo.md").writeText("# Bolo novo")
         File(raiz, "lixeira/solta.jpg").writeBytes(byteArrayOf(7))
-        val destinos = LeitorDaWiki(ops).lerLixeira().associate { it.titulo to itens.restaurar(it).texto }
+        val destinos = LeitorDasNotas(ops).lerLixeira().associate { it.titulo to itens.restaurar(it).texto }
         assertEquals(mapOf("Foto" to "itens/foto--2026-12-23", "Bolo velho" to "notas/bolo--2.md", "Solta" to "caixa-de-entrada/solta.jpg"), destinos)
         assertEquals("# Bolo novo", File(raiz, "notas/bolo.md").readText())
     }
@@ -102,13 +102,13 @@ class ItensTest {
 
     @Test fun `arquivo solto vira item`() {
         File(raiz, "caixa-de-entrada/Nota fiscal (1).pdf").writeBytes(byteArrayOf(5))
-        val nota = itens.adotar(CaminhoWiki.de("caixa-de-entrada/Nota fiscal (1).pdf"), "Nota fiscal")
+        val nota = itens.adotar(Caminho.de("caixa-de-entrada/Nota fiscal (1).pdf"), "Nota fiscal")
         assertEquals("[Nota fiscal (1).pdf](<Nota fiscal (1).pdf>)\n", File(raiz, nota.texto).readText())
         assertEquals(listOf("Nota fiscal (1).pdf"), itens.anexosDe(nota.pai).map { it.caminho.nome })
     }
 
     @Test fun `ocr guarda um bloco por original e sabe o que falta`() {
-        val pasta = CaminhoWiki.de("itens/x")
+        val pasta = Caminho.de("itens/x")
         ops.criarPasta(pasta)
         val texto = TextoExtraido(ops, escrita)
         val originais = listOf("a.jpg", "b.pdf", "c.mp4")

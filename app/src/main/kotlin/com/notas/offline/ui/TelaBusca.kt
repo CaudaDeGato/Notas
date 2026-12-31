@@ -64,12 +64,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.notas.offline.Aparencia
 import com.notas.offline.CorDaNota
-import com.notas.offline.EstadoWiki
+import com.notas.offline.EstadoNotas
 import com.notas.offline.Miniaturas
 import com.notas.offline.Ordem
 import com.notas.offline.R
 import com.notas.offline.Visualizacao
-import com.notas.offline.WikiViewModel
+import com.notas.offline.NotasViewModel
 import com.notas.offline.editorreader.Filtro
 import com.notas.offline.editorreader.ItemDeMenu
 import com.notas.offline.editorreader.Menu
@@ -81,7 +81,7 @@ import com.notas.offline.indexgraph.Modelos
 import com.notas.offline.indexgraph.Origem
 
 /** O primeiro já vem marcado, porque a Entrada tem a aba dela. */
-private val CHIPS = listOf("Fora da caixa de entrada" to WikiViewModel.FORA_DA_ENTRADA, "Tudo" to "", "Receitas" to "tipo:receita", "Manuais" to "tipo:manual", "Com texto extraído" to "com-ocr")
+private val CHIPS = listOf("Fora da caixa de entrada" to NotasViewModel.FORA_DA_ENTRADA, "Tudo" to "", "Receitas" to "tipo:receita", "Manuais" to "tipo:manual", "Com texto extraído" to "com-ocr")
 
 private val FILTROS = listOf(
     "pasta:caixa-de-entrada" to "Só uma pasta: caixa-de-entrada ou lixeira",
@@ -98,10 +98,10 @@ private val FILTROS = listOf(
     "orfao" to "Sem ligação com nenhuma outra nota", "beco" to "Recebe links, mas não leva a nenhuma nota",
 )
 
-/** As notas da Entrada ou da Wiki, na visualização escolhida para a aba. */
+/** As notas da Entrada ou da aba Notas, na visualização escolhida para a aba. */
 @Composable
-fun GradeDeNotas(naEntrada: Boolean, estado: EstadoWiki, modelo: WikiViewModel, margem: PaddingValues) {
-    val visual = if (naEntrada) modelo.visualDaEntrada else modelo.visualDaWiki
+fun GradeDeNotas(naEntrada: Boolean, estado: EstadoNotas, modelo: NotasViewModel, margem: PaddingValues) {
+    val visual = if (naEntrada) modelo.visualDaEntrada else modelo.visualDasNotas
     val emLista = visual == Visualizacao.LISTA
     val grade = rememberLazyStaggeredGridState()
     // Quem está no alto da lista continua nele quando ela muda de ordem ou ganha uma nota.
@@ -134,13 +134,13 @@ fun BotaoDeVisualizacao(atual: Visualizacao, mudar: (Visualizacao) -> Unit) = Bo
     }
 }
 
-private fun LazyStaggeredGridScope.itensDaBusca(estado: EstadoWiki, modelo: WikiViewModel, visual: Visualizacao) {
+private fun LazyStaggeredGridScope.itensDaBusca(estado: EstadoNotas, modelo: NotasViewModel, visual: Visualizacao) {
     item(key = "busca", span = StaggeredGridItemSpan.FullLine) { Box(Modifier.animateItem()) { CampoDeBusca(estado, modelo) } }
     val achados = estado.achados
     if (achados.isEmpty() && !estado.lendo) item(span = StaggeredGridItemSpan.FullLine) {
         Texto(
             if (estado.catalogo.documentos.isEmpty()) "Nada aqui ainda. Toque em + para escrever a primeira nota."
-            else if (modelo.chip == WikiViewModel.FORA_DA_ENTRADA) "Nada encontrado fora da caixa de entrada. Toque em Tudo para procurar nela também."
+            else if (modelo.chip == NotasViewModel.FORA_DA_ENTRADA) "Nada encontrado fora da caixa de entrada. Toque em Tudo para procurar nela também."
             else "Nada encontrado. Confira os filtros ou tente outra palavra.",
         )
     }
@@ -148,7 +148,7 @@ private fun LazyStaggeredGridScope.itensDaBusca(estado: EstadoWiki, modelo: Wiki
 }
 
 /** O que ainda espera ser organizado. */
-private fun LazyStaggeredGridScope.itensDaEntrada(estado: EstadoWiki, modelo: WikiViewModel, visual: Visualizacao) {
+private fun LazyStaggeredGridScope.itensDaEntrada(estado: EstadoNotas, modelo: NotasViewModel, visual: Visualizacao) {
     val documentos = estado.entrada
     if (documentos.isEmpty() && !estado.lendo) item(span = StaggeredGridItemSpan.FullLine) {
         Texto("Nada para organizar. O que você criar ou compartilhar com o app chega aqui.")
@@ -160,7 +160,7 @@ private fun LazyStaggeredGridScope.itensDaEntrada(estado: EstadoWiki, modelo: Wi
 
 @Composable
 private fun Nota(
-    visual: Visualizacao, achado: Achado, indice: Int, total: Int, estado: EstadoWiki, modelo: WikiViewModel, modifier: Modifier,
+    visual: Visualizacao, achado: Achado, indice: Int, total: Int, estado: EstadoNotas, modelo: NotasViewModel, modifier: Modifier,
     detalhe: String = resumo(achado.documento),
 ) = when (visual) {
     Visualizacao.LISTA -> ItemAchado(achado, indice, total, estado, modelo, detalhe, modifier)
@@ -169,7 +169,7 @@ private fun Nota(
 }
 
 @Composable
-private fun CampoDeBusca(estado: EstadoWiki, modelo: WikiViewModel) = Column {
+private fun CampoDeBusca(estado: EstadoNotas, modelo: NotasViewModel) = Column {
     var filtros by rememberSaveable { mutableStateOf(false) }
     val foco = LocalFocusManager.current
     val busca = modelo.busca
@@ -224,11 +224,11 @@ private fun CampoDeBusca(estado: EstadoWiki, modelo: WikiViewModel) = Column {
 }
 
 @Composable
-private fun ItemAchado(achado: Achado, indice: Int, total: Int, estado: EstadoWiki, modelo: WikiViewModel, detalhe: String, modifier: Modifier) =
+private fun ItemAchado(achado: Achado, indice: Int, total: Int, estado: EstadoNotas, modelo: NotasViewModel, detalhe: String, modifier: Modifier) =
     ComCorDaNota(achado.documento, estado) { propria -> Item(achado, propria, indice, total, estado, modelo, detalhe, modifier) }
 
 @Composable
-private fun Item(achado: Achado, propria: CorDaNota?, indice: Int, total: Int, estado: EstadoWiki, modelo: WikiViewModel, detalhe: String, modifier: Modifier) {
+private fun Item(achado: Achado, propria: CorDaNota?, indice: Int, total: Int, estado: EstadoNotas, modelo: NotasViewModel, detalhe: String, modifier: Modifier) {
     val documento = achado.documento
     val vibrar = LocalHapticFeedback.current
     val marcar = { modelo.marcar(documento.caminho) }

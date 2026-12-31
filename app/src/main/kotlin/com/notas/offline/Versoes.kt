@@ -1,8 +1,8 @@
 package com.notas.offline
 
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.arquivos.Caminho
 import com.notas.offline.arquivos.EscritaAtomica
-import com.notas.offline.arquivos.EstruturaWiki
+import com.notas.offline.arquivos.Estrutura
 import com.notas.offline.arquivos.OperacoesArquivo
 import com.notas.offline.arquivos.Precondicao
 import com.notas.offline.arquivos.lerTexto
@@ -17,7 +17,7 @@ import java.time.format.DateTimeParseException
 import java.time.temporal.ChronoUnit
 
 /** Como a nota era antes de ser salva em [quando]. */
-data class Versao(val caminho: CaminhoWiki, val quando: LocalDateTime, val titulo: String, val corpo: String, val detalhes: Detalhes)
+data class Versao(val caminho: Caminho, val quando: LocalDateTime, val titulo: String, val corpo: String, val detalhes: Detalhes)
 
 /**
  * As últimas versões de cada nota, em `_sistema/versoes/<id>/`. Cada uma é um Markdown comum, legível sem o app.
@@ -38,7 +38,7 @@ class Versoes(private val ops: OperacoesArquivo, private val escrita: EscritaAto
         detalhes.campos.filter { cabe(it.key, it.value) }.forEach { (chave, valor) -> conteudo = conteudo.com(chave, valor) }
         val texto = conteudo.comCorpo(corpo).toString()
 
-        val pasta = EstruturaWiki.VERSOES / id.texto
+        val pasta = Estrutura.VERSOES / id.texto
         ops.criarPasta(pasta)
         escrita.recuperarPasta(pasta)
         if (arquivos(id).firstOrNull()?.let { ops.lerTexto(it.first) } == texto) return
@@ -51,7 +51,7 @@ class Versoes(private val ops: OperacoesArquivo, private val escrita: EscritaAto
     fun excluir(versao: Versao) = ops.excluirArquivo(versao.caminho)
 
     /** Só o que tem nome de versão: um arquivo posto na pasta por outra pessoa nunca é excluído. */
-    private fun arquivos(id: IdEstavel): List<Pair<CaminhoWiki, LocalDateTime>> = ops.listar(EstruturaWiki.VERSOES / id.texto).mapNotNull {
+    private fun arquivos(id: IdEstavel): List<Pair<Caminho, LocalDateTime>> = ops.listar(Estrutura.VERSOES / id.texto).mapNotNull {
         if (it.ehPasta || it.caminho.extensao != "md") return@mapNotNull null
         try { it.caminho to LocalDateTime.parse(it.caminho.nome.removeSuffix(".md"), NOME) } catch (_: DateTimeParseException) { null }
     }.sortedByDescending { it.second }

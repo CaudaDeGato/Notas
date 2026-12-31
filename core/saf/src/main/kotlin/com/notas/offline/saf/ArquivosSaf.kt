@@ -6,7 +6,7 @@ import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
 import com.notas.offline.arquivos.ArquivoJaExiste
 import com.notas.offline.arquivos.ArquivoNaoEncontrado
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.arquivos.Caminho
 import com.notas.offline.arquivos.EntradaArquivo
 import com.notas.offline.arquivos.OperacoesArquivo
 import java.io.FileOutputStream
@@ -25,20 +25,20 @@ class ArquivosSaf(private val resolver: ContentResolver, private val arvore: Uri
     private class Doc(val id: String, val entrada: EntradaArquivo)
 
     private val idRaiz = DocumentsContract.getTreeDocumentId(arvore)
-    private val pastas = HashMap<CaminhoWiki, String>()
-    private val arquivos = HashMap<CaminhoWiki, String>()
+    private val pastas = HashMap<Caminho, String>()
+    private val arquivos = HashMap<Caminho, String>()
 
-    override fun info(caminho: CaminhoWiki): EntradaArquivo? = achar(caminho)?.entrada
+    override fun info(caminho: Caminho): EntradaArquivo? = achar(caminho)?.entrada
 
     /** Acesso por posição, que o leitor de PDF exige. Quem chama fecha. */
-    fun abrirDescritor(caminho: CaminhoWiki): android.os.ParcelFileDescriptor? = traduzir { uriDe(caminho)?.let { resolver.openFileDescriptor(it, "r") } }
+    fun abrirDescritor(caminho: Caminho): android.os.ParcelFileDescriptor? = traduzir { uriDe(caminho)?.let { resolver.openFileDescriptor(it, "r") } }
 
     /** Endereço para outro aplicativo abrir o arquivo. */
-    fun uriDe(caminho: CaminhoWiki): Uri? = achar(caminho)?.takeIf { !it.entrada.ehPasta }?.let { uri(it.id) }
+    fun uriDe(caminho: Caminho): Uri? = achar(caminho)?.takeIf { !it.entrada.ehPasta }?.let { uri(it.id) }
 
-    override fun listar(pasta: CaminhoWiki): List<EntradaArquivo> = filhos(pasta).map { it.entrada }
+    override fun listar(pasta: Caminho): List<EntradaArquivo> = filhos(pasta).map { it.entrada }
 
-    override fun abrirLeitura(caminho: CaminhoWiki): InputStream = traduzir {
+    override fun abrirLeitura(caminho: Caminho): InputStream = traduzir {
         // Sem este atalho, ler uma pasta com N notas custaria N listagens dela.
         synchronized(pastas) { arquivos[caminho] }?.let { id ->
             try {
@@ -51,7 +51,7 @@ class ArquivosSaf(private val resolver: ContentResolver, private val arvore: Uri
         resolver.openInputStream(uri(doc.id)) ?: throw ArquivoNaoEncontrado(caminho)
     }
 
-    override fun criar(caminho: CaminhoWiki, escrever: (OutputStream) -> Unit) = traduzir {
+    override fun criar(caminho: Caminho, escrever: (OutputStream) -> Unit) = traduzir {
         if (achar(caminho) != null) throw ArquivoJaExiste(caminho)
         val criado = criarDocumento(caminho, TIPO_BINARIO)
         val descritor = resolver.openFileDescriptor(criado, "w") ?: throw IOException("Sem acesso para gravar: $caminho")
@@ -64,7 +64,7 @@ class ArquivosSaf(private val resolver: ContentResolver, private val arvore: Uri
         }
     }
 
-    override fun criarPasta(caminho: CaminhoWiki): Unit = traduzir {
+    override fun criarPasta(caminho: Caminho): Unit = traduzir {
         if (caminho.ehRaiz) return@traduzir
         val atual = achar(caminho)
         if (atual != null) {
@@ -75,7 +75,7 @@ class ArquivosSaf(private val resolver: ContentResolver, private val arvore: Uri
         criarDocumento(caminho, Document.MIME_TYPE_DIR)
     }
 
-    override fun renomear(caminho: CaminhoWiki, novoNome: String) = traduzir {
+    override fun renomear(caminho: Caminho, novoNome: String) = traduzir {
         val destino = caminho.irmao(novoNome)
         if (achar(destino) != null) throw ArquivoJaExiste(destino)
         val origem = achar(caminho) ?: throw ArquivoNaoEncontrado(caminho)
@@ -89,7 +89,7 @@ class ArquivosSaf(private val resolver: ContentResolver, private val arvore: Uri
         }
     }
 
-    override fun mover(caminho: CaminhoWiki, novaPasta: CaminhoWiki) = traduzir {
+    override fun mover(caminho: Caminho, novaPasta: Caminho) = traduzir {
         val destino = novaPasta / caminho.nome
         if (achar(destino) != null) throw ArquivoJaExiste(destino)
         val origem = achar(caminho) ?: throw ArquivoNaoEncontrado(caminho)
@@ -100,7 +100,7 @@ class ArquivosSaf(private val resolver: ContentResolver, private val arvore: Uri
         if (achar(destino) == null) throw IOException("Não foi possível mover: $caminho")
     }
 
-    override fun excluirArquivo(caminho: CaminhoWiki) = traduzir {
+    override fun excluirArquivo(caminho: Caminho) = traduzir {
         val doc = achar(caminho) ?: throw ArquivoNaoEncontrado(caminho)
         if (doc.entrada.ehPasta) throw IOException("Não é um arquivo: $caminho")
         esquecer(doc.entrada)
@@ -108,7 +108,7 @@ class ArquivosSaf(private val resolver: ContentResolver, private val arvore: Uri
     }
 
     /** O provedor pode ajustar o nome pedido; nesse caso desfaz, para nada ficar com nome inesperado. */
-    private fun criarDocumento(caminho: CaminhoWiki, tipo: String): Uri {
+    private fun criarDocumento(caminho: Caminho, tipo: String): Uri {
         val pai = idDaPasta(caminho.pai) ?: throw ArquivoNaoEncontrado(caminho.pai)
         val criado = DocumentsContract.createDocument(resolver, uri(pai), tipo, caminho.nome)
             ?: throw IOException("Não foi possível criar: $caminho")
@@ -120,18 +120,18 @@ class ArquivosSaf(private val resolver: ContentResolver, private val arvore: Uri
         return criado
     }
 
-    private fun achar(caminho: CaminhoWiki): Doc? {
+    private fun achar(caminho: Caminho): Doc? {
         if (caminho.ehRaiz) return Doc(idRaiz, EntradaArquivo(caminho, true, 0, 0))
         return filhos(caminho.pai).firstOrNull { it.entrada.caminho == caminho }
     }
 
-    private fun idDaPasta(caminho: CaminhoWiki): String? {
+    private fun idDaPasta(caminho: Caminho): String? {
         if (caminho.ehRaiz) return idRaiz
         synchronized(pastas) { pastas[caminho] }?.let { return it }
         return achar(caminho)?.takeIf { it.entrada.ehPasta }?.id
     }
 
-    private fun filhos(pasta: CaminhoWiki): List<Doc> = traduzir {
+    private fun filhos(pasta: Caminho): List<Doc> = traduzir {
         val emCache = synchronized(pastas) { pasta in pastas }
         val id = idDaPasta(pasta) ?: return@traduzir emptyList()
         try {
@@ -143,7 +143,7 @@ class ArquivosSaf(private val resolver: ContentResolver, private val arvore: Uri
         }
     }
 
-    private fun consultar(pasta: CaminhoWiki, id: String): List<Doc> {
+    private fun consultar(pasta: Caminho, id: String): List<Doc> {
         val uri = DocumentsContract.buildChildDocumentsUriUsingTree(arvore, id)
         val docs = mutableListOf<Doc>()
         val cursor = resolver.query(uri, COLUNAS, null, null) ?: throw IOException("Sem resposta ao listar: $pasta")

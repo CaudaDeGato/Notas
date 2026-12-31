@@ -38,12 +38,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.notas.offline.Conferido
-import com.notas.offline.EstadoWiki
-import com.notas.offline.WikiViewModel
+import com.notas.offline.EstadoNotas
+import com.notas.offline.NotasViewModel
 import com.notas.offline.editorreader.porExtenso
 
 @Composable
-fun CartaoBackup(estado: EstadoWiki, modelo: WikiViewModel) = Cartao {
+fun CartaoBackup(estado: EstadoNotas, modelo: NotasViewModel) = Cartao {
     Texto(
         when {
             estado.pastaBackups == null -> "Escolha antes a pasta de backups, fora da pasta das notas."
@@ -65,7 +65,7 @@ fun CartaoBackup(estado: EstadoWiki, modelo: WikiViewModel) = Cartao {
 }
 
 @Composable
-fun OpcoesDeBackup(estado: EstadoWiki, modelo: WikiViewModel) = Column(Modifier.padding(top = 6.dp), Arrangement.spacedBy(ESPACO_DA_LISTA)) {
+fun OpcoesDeBackup(estado: EstadoNotas, modelo: NotasViewModel) = Column(Modifier.padding(top = 6.dp), Arrangement.spacedBy(ESPACO_DA_LISTA)) {
     val contexto = LocalContext.current
     val permissao = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { liberou ->
         if (liberou) modelo.ligarLembrete(true) else modelo.avisar("Sem permissão de notificação, o lembrete não aparece.")
@@ -90,9 +90,9 @@ fun OpcoesDeBackup(estado: EstadoWiki, modelo: WikiViewModel) = Column(Modifier.
     }
 }
 
-/** O que fazer com um backup já conferido. Nada na wiki mudou até aqui. */
+/** O que fazer com um backup já conferido. Nada na pasta das notas mudou até aqui. */
 @Composable
-fun JanelaDeRestauracao(conferido: Conferido, modelo: WikiViewModel) {
+fun JanelaDeRestauracao(conferido: Conferido, modelo: NotasViewModel) {
     val c = conferido.conferencia
     val problemas = c.divergentes + c.faltando.map { "$it (não está no arquivo)" } + if (c.temManifesto) c.semRegistro.keys.map { "$it (fora do manifesto)" } else emptyList()
     AlertDialog(

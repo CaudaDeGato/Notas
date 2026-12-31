@@ -89,7 +89,7 @@ import androidx.compose.ui.unit.sp
 import com.notas.offline.indexgraph.BotaoDaNota
 import java.time.LocalDate
 
-/** Um documento da wiki que pode ser ligado pelo editor. */
+/** Uma nota que pode ser ligado pelo editor. */
 data class DestinoDeLink(val chave: String, val titulo: String, val detalhe: String, val secoes: List<String>)
 
 /** [botao] é o nome escolhido para o botão, ou vazio; nulo quando o pedido é de um link comum. */

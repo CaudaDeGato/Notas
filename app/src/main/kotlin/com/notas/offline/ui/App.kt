@@ -109,31 +109,31 @@ import com.notas.offline.editorreader.Escolha
 import com.notas.offline.Ajustes
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.lazy.rememberLazyListState
-import com.notas.offline.EstadoWiki
+import com.notas.offline.EstadoNotas
 import com.notas.offline.R
-import com.notas.offline.WikiViewModel
+import com.notas.offline.NotasViewModel
 import com.notas.offline.saf.Pasta
 import com.notas.offline.syncreconcile.Sugestao
 
 private enum class Aba(val nome: String, @param:DrawableRes val icone: Int) {
     ENTRADA("Entrada", R.drawable.ic_entrada),
-    WIKI("Notas", R.drawable.ic_wiki),
+    NOTAS("Notas", R.drawable.ic_notas),
     PENDENCIAS("Pendências", R.drawable.ic_pendencias),
     AJUSTES("Ajustes", R.drawable.ic_ajustes);
 
     /** No alto da tela cabe mais do que na barra. A aba das notas leva o nome escolhido para o app. */
     val titulo: String get() = when (this) {
         ENTRADA -> "Caixa de entrada"
-        WIKI -> Ajustes.nomeDoApp.nome
+        NOTAS -> Ajustes.nomeDoApp.nome
         else -> nome
     }
 }
 
 @Composable
-fun App(modelo: WikiViewModel, pedidoDeBackup: Int = 0) = CompositionLocalProvider(LocalRiscarMarcados provides Ajustes.riscarMarcados) {
+fun App(modelo: NotasViewModel, pedidoDeBackup: Int = 0) = CompositionLocalProvider(LocalRiscarMarcados provides Ajustes.riscarMarcados) {
     val estado by modelo.estado.collectAsStateWithLifecycle()
     val avisos = remember { SnackbarHostState() }
-    val abertura = rememberAbertura(estado.lendo && estado.pastaWiki != null)
+    val abertura = rememberAbertura(estado.lendo && estado.pastaDasNotas != null)
     LaunchedEffect(estado.mensagem, estado.desfazer) {
         val mensagem = estado.mensagem ?: return@LaunchedEffect
         val desfazer = estado.desfazer
@@ -145,7 +145,7 @@ fun App(modelo: WikiViewModel, pedidoDeBackup: Int = 0) = CompositionLocalProvid
     LifecycleEventEffect(Lifecycle.Event.ON_START) { modelo.atualizar() }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { modelo.guardarRascunho() }
 
-    var escolhendo by rememberSaveable { mutableStateOf(Pasta.WIKI) }
+    var escolhendo by rememberSaveable { mutableStateOf(Pasta.NOTAS) }
     val seletor = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
         if (uri != null) modelo.escolherPasta(escolhendo, uri)
     }
@@ -155,7 +155,7 @@ fun App(modelo: WikiViewModel, pedidoDeBackup: Int = 0) = CompositionLocalProvid
     }
 
     // Fica aqui para que abrir e fechar uma nota volte à mesma aba.
-    var aba by rememberSaveable { mutableStateOf(if (Ajustes.abrirNaWiki) Aba.WIKI else Aba.ENTRADA) }
+    var aba by rememberSaveable { mutableStateOf(if (Ajustes.abrirNasNotas) Aba.NOTAS else Aba.ENTRADA) }
     LaunchedEffect(aba) { modelo.verEntrada(aba == Aba.ENTRADA) }
 
     LaunchedEffect(pedidoDeBackup) {
@@ -170,7 +170,7 @@ fun App(modelo: WikiViewModel, pedidoDeBackup: Int = 0) = CompositionLocalProvid
     LaunchedEffect(estado.atalho) {
         val atalho = estado.atalho ?: return@LaunchedEffect
         modelo.atalhoAtendido()
-        aba = if (atalho == Atalho.BUSCA) Aba.WIKI else Aba.ENTRADA
+        aba = if (atalho == Atalho.BUSCA) Aba.NOTAS else Aba.ENTRADA
         adicionando = false
         when (atalho) {
             Atalho.NOTA -> modelo.novaNota()
@@ -186,7 +186,7 @@ fun App(modelo: WikiViewModel, pedidoDeBackup: Int = 0) = CompositionLocalProvid
                     modelo.fecharTags()
                     modelo.chip = ""
                     modelo.busca = if (tag.any(Char::isWhitespace)) "tag:\"$tag\"" else "#$tag"
-                    aba = Aba.WIKI
+                    aba = Aba.NOTAS
                 }
             })
             estado.telaDaLixeira?.let { lixeira -> add(Tela("lixeira", 1, modelo::fecharLixeira) { TelaLixeira(lixeira, modelo) }) }
@@ -199,12 +199,12 @@ fun App(modelo: WikiViewModel, pedidoDeBackup: Int = 0) = CompositionLocalProvid
             estado.conflito?.let { conflito -> add(Tela("conflito", 5, modelo::adiarConflito) { TelaConflito(conflito, estado.salvando, modelo) }) }
         }
         Pilha(telas) {
-            if (estado.pastaWiki == null) BoasVindas { escolher(Pasta.WIKI) }
+            if (estado.pastaDasNotas == null) BoasVindas { escolher(Pasta.NOTAS) }
             else TelaPrincipal(aba, { aba = it }, estado, modelo, abertura, escolher) { adicionando = true }
         }
         // Embaixo, para não cobrir Voltar e Salvar, mas acima da barra das abas e da barra de formatação.
         val folga = when {
-            estado.conflito != null || estado.arquivo != null || estado.pastaWiki == null -> 0.dp
+            estado.conflito != null || estado.arquivo != null || estado.pastaDasNotas == null -> 0.dp
             aberta == null && estado.telaDaLixeira == null && !estado.telaDasTags -> 80.dp
             aberta == null -> 0.dp
             aberta.editor != null -> 56.dp
@@ -295,11 +295,11 @@ private fun BoasVindas(aoEscolher: () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TelaPrincipal(
-    aba: Aba, mudarAba: (Aba) -> Unit, estado: EstadoWiki, modelo: WikiViewModel, abertura: Abertura, escolher: (Pasta) -> Unit,
+    aba: Aba, mudarAba: (Aba) -> Unit, estado: EstadoNotas, modelo: NotasViewModel, abertura: Abertura, escolher: (Pasta) -> Unit,
     adicionar: () -> Unit,
 ) {
     val ilhas = remember(estado.catalogo) { Ligacoes(estado.catalogo).let { l -> estado.catalogo.documentos.count(l::ehIlha) } }
-    val selecionando = (aba == Aba.ENTRADA || aba == Aba.WIKI) && estado.selecao.isNotEmpty()
+    val selecionando = (aba == Aba.ENTRADA || aba == Aba.NOTAS) && estado.selecao.isNotEmpty()
     // As marcadas que aparecem enquanto a barra da seleção sai.
     val comSelecao = remember { arrayOf(estado) }
     if (selecionando) comSelecao[0] = estado
@@ -310,7 +310,7 @@ private fun TelaPrincipal(
         LargeFlexibleTopAppBar({ TituloDaAba(aba.titulo, abertura) }, actions = {
             AnimatedContent(aba, transitionSpec = { fadeIn(molaFirme()) togetherWith fadeOut(molaFirme()) }, label = "visualização") { vista ->
                 if (vista == Aba.ENTRADA) BotaoDeVisualizacao(modelo.visualDaEntrada, modelo::verEntradaComo)
-                if (vista == Aba.WIKI) BotaoDeVisualizacao(modelo.visualDaWiki, modelo::verWikiComo)
+                if (vista == Aba.NOTAS) BotaoDeVisualizacao(modelo.visualDasNotas, modelo::verNotasComo)
             }
         }, scrollBehavior = rolagem, colors = coresDaBarra())
     }, bottomBar = {
@@ -346,7 +346,7 @@ private fun TelaPrincipal(
                 if (transition.targetState == EnterExitState.Visible) guardada[0] = margem
                 val margemDela = guardada[0]
                 val rolagemDaAba = rememberLazyListState()
-                if (vista == Aba.ENTRADA || vista == Aba.WIKI) GradeDeNotas(vista == Aba.ENTRADA, estado, modelo, margemDela)
+                if (vista == Aba.ENTRADA || vista == Aba.NOTAS) GradeDeNotas(vista == Aba.ENTRADA, estado, modelo, margemDela)
                 else LazyColumn(Modifier.fillMaxSize(), rolagemDaAba, contentPadding = margemDela, verticalArrangement = Arrangement.spacedBy(if (vista == Aba.PENDENCIAS) 8.dp else ESPACO_DA_LISTA)) {
                     when (vista) {
                         Aba.PENDENCIAS -> {
@@ -382,7 +382,7 @@ private fun TelaPrincipal(
                                 Cartao(Modifier.animateItem()) {
                                     Text(if (ilhas == 1) "1 nota sem ligações" else "$ilhas notas sem ligações", style = MaterialTheme.typography.titleMedium)
                                     Texto("Nenhuma outra leva a elas, e elas não levam a nenhuma. Não é um erro; ligar ajuda a encontrar depois.")
-                                    BotaoContorno({ modelo.chip = ""; modelo.busca = "orfao"; mudarAba(Aba.WIKI) }) { Text("Ver quais são") }
+                                    BotaoContorno({ modelo.chip = ""; modelo.busca = "orfao"; mudarAba(Aba.NOTAS) }) { Text("Ver quais são") }
                                 }
                             }
                         }
@@ -397,7 +397,7 @@ private fun TelaPrincipal(
                                 val contexto = LocalContext.current
                                 Cartao {
                                     Text("Abrir o app em", style = MaterialTheme.typography.titleMedium)
-                                    Escolha(listOf(false to Aba.ENTRADA.titulo, true to Aba.WIKI.nome), Ajustes.abrirNaWiki, Modifier.fillMaxWidth(), preencher = true) {
+                                    Escolha(listOf(false to Aba.ENTRADA.titulo, true to Aba.NOTAS.nome), Ajustes.abrirNasNotas, Modifier.fillMaxWidth(), preencher = true) {
                                         Ajustes.mudarAbertura(contexto, it)
                                     }
                                 }
@@ -418,7 +418,7 @@ private fun TelaPrincipal(
                             }
                             item {
                                 Secao("Pastas", listOf(
-                                    Opcao(R.drawable.ic_pasta, "Pasta das notas", estado.pastaWiki ?: "Ainda não escolhida") { escolher(Pasta.WIKI) },
+                                    Opcao(R.drawable.ic_pasta, "Pasta das notas", estado.pastaDasNotas ?: "Ainda não escolhida") { escolher(Pasta.NOTAS) },
                                     Opcao(R.drawable.ic_pasta, "Pasta de backups", estado.pastaBackups ?: "Ainda não escolhida") { escolher(Pasta.BACKUPS) },
                                 ))
                             }
@@ -491,7 +491,7 @@ private fun BarraDasAbas(aba: Aba, mudarAba: (Aba) -> Unit, naEntrada: Int, pend
 }
 
 @Composable
-private fun CartaoSugestao(sugestao: Sugestao, modelo: WikiViewModel, modifier: Modifier) = Cartao(modifier) {
+private fun CartaoSugestao(sugestao: Sugestao, modelo: NotasViewModel, modifier: Modifier) = Cartao(modifier) {
     Text(
         when (sugestao) {
             is Sugestao.Religar -> "Este arquivo é \"${sugestao.titulo}\"?"

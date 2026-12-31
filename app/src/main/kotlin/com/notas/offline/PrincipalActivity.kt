@@ -27,7 +27,7 @@ class PrincipalActivity : ComponentActivity() {
     private var pedidosDeBackup by mutableIntStateOf(0)
     /** A câmera ou a escolha de arquivo está na frente, e a pessoa vai voltar. Trocar o ícone agora poderia fechar o app. */
     private var abriuOutraTela = false
-    private val modelo: WikiViewModel by viewModels { viewModelFactory { initializer { WikiViewModel(application) } } }
+    private val modelo: NotasViewModel by viewModels { viewModelFactory { initializer { NotasViewModel(application) } } }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)

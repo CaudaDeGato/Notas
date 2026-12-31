@@ -8,21 +8,21 @@ import java.io.OutputStream
 
 /** Implementação sobre `java.io`, para testes e para pastas privadas do app. */
 class ArquivosEmDisco(private val raiz: File) : OperacoesArquivo {
-    private fun arquivo(caminho: CaminhoWiki) = if (caminho.ehRaiz) raiz else File(raiz, caminho.texto)
+    private fun arquivo(caminho: Caminho) = if (caminho.ehRaiz) raiz else File(raiz, caminho.texto)
 
-    override fun info(caminho: CaminhoWiki): EntradaArquivo? =
+    override fun info(caminho: Caminho): EntradaArquivo? =
         arquivo(caminho).takeIf { it.exists() }?.let { entrada(caminho, it) }
 
-    override fun listar(pasta: CaminhoWiki): List<EntradaArquivo> =
+    override fun listar(pasta: Caminho): List<EntradaArquivo> =
         arquivo(pasta).listFiles().orEmpty().map { entrada(pasta / it.name, it) }.sortedBy { it.caminho.texto }
 
-    override fun abrirLeitura(caminho: CaminhoWiki): InputStream {
+    override fun abrirLeitura(caminho: Caminho): InputStream {
         val alvo = arquivo(caminho)
         if (!alvo.isFile) throw ArquivoNaoEncontrado(caminho)
         return alvo.inputStream()
     }
 
-    override fun criar(caminho: CaminhoWiki, escrever: (OutputStream) -> Unit) {
+    override fun criar(caminho: Caminho, escrever: (OutputStream) -> Unit) {
         val alvo = arquivo(caminho)
         if (!alvo.createNewFile()) throw ArquivoJaExiste(caminho)
         FileOutputStream(alvo).use {
@@ -31,28 +31,28 @@ class ArquivosEmDisco(private val raiz: File) : OperacoesArquivo {
         }
     }
 
-    override fun criarPasta(caminho: CaminhoWiki) {
+    override fun criarPasta(caminho: Caminho) {
         val alvo = arquivo(caminho)
         if (!alvo.isDirectory && !alvo.mkdirs()) throw IOException("Não foi possível criar a pasta: $caminho")
     }
 
-    override fun renomear(caminho: CaminhoWiki, novoNome: String) {
+    override fun renomear(caminho: Caminho, novoNome: String) {
         val destino = caminho.irmao(novoNome)
         if (arquivo(destino).exists()) throw ArquivoJaExiste(destino)
         if (!arquivo(caminho).renameTo(arquivo(destino))) throw IOException("Não foi possível renomear: $caminho")
     }
 
-    override fun mover(caminho: CaminhoWiki, novaPasta: CaminhoWiki) {
+    override fun mover(caminho: Caminho, novaPasta: Caminho) {
         val destino = novaPasta / caminho.nome
         if (arquivo(destino).exists()) throw ArquivoJaExiste(destino)
         if (!arquivo(caminho).renameTo(arquivo(destino))) throw IOException("Não foi possível mover: $caminho")
     }
 
-    override fun excluirArquivo(caminho: CaminhoWiki) {
+    override fun excluirArquivo(caminho: Caminho) {
         val alvo = arquivo(caminho)
         if (!alvo.isFile || !alvo.delete()) throw IOException("Não foi possível excluir: $caminho")
     }
 
-    private fun entrada(caminho: CaminhoWiki, arquivo: File) =
+    private fun entrada(caminho: Caminho, arquivo: File) =
         EntradaArquivo(caminho, arquivo.isDirectory, if (arquivo.isDirectory) 0 else arquivo.length(), arquivo.lastModified())
 }

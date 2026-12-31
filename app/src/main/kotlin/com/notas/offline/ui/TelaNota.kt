@@ -80,11 +80,11 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
-import com.notas.offline.EstadoWiki
+import com.notas.offline.EstadoNotas
 import com.notas.offline.NotaAberta
 import com.notas.offline.R
-import com.notas.offline.WikiViewModel
-import com.notas.offline.arquivos.EstruturaWiki
+import com.notas.offline.NotasViewModel
+import com.notas.offline.arquivos.Estrutura
 import com.notas.offline.editorreader.AcoesLeitura
 import com.notas.offline.editorreader.Comandos
 import com.notas.offline.editorreader.DestinoDeLink
@@ -117,7 +117,7 @@ private enum class Modo { LEITURA, COZINHA, EDICAO }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TelaNota(nota: NotaAberta, estado: EstadoWiki, modelo: WikiViewModel, capturador: Capturador) {
+fun TelaNota(nota: NotaAberta, estado: EstadoNotas, modelo: NotasViewModel, capturador: Capturador) {
     val editor = nota.editor
     var confirmarSaida by rememberSaveable { mutableStateOf(false) }
     var previa by rememberSaveable(editor == null) { mutableStateOf(false) }
@@ -247,9 +247,9 @@ fun TelaNota(nota: NotaAberta, estado: EstadoWiki, modelo: WikiViewModel, captur
                                                     ItemDeMenu("Salvar como modelo") { nomeDoModelo = nota.titulo },
                                                 ),
                                                 listOfNotNull(
-                                                    if (area == EstruturaWiki.CAIXA_DE_ENTRADA.nome) ItemDeMenu("Tirar da caixa de entrada") { modelo.tirarDaEntrada() } else null,
-                                                    if (area == EstruturaWiki.LIXEIRA.nome) ItemDeMenu("Restaurar") { modelo.restaurarAberta() } else null,
-                                                    if (area != EstruturaWiki.LIXEIRA.nome) ItemDeMenu("Enviar para a lixeira") { excluindo = true } else null,
+                                                    if (area == Estrutura.CAIXA_DE_ENTRADA.nome) ItemDeMenu("Tirar da caixa de entrada") { modelo.tirarDaEntrada() } else null,
+                                                    if (area == Estrutura.LIXEIRA.nome) ItemDeMenu("Restaurar") { modelo.restaurarAberta() } else null,
+                                                    if (area != Estrutura.LIXEIRA.nome) ItemDeMenu("Enviar para a lixeira") { excluindo = true } else null,
                                                 ),
                                             )
                                         }
@@ -395,7 +395,7 @@ fun TelaNota(nota: NotaAberta, estado: EstadoWiki, modelo: WikiViewModel, captur
     if (colorindo) SeletorDeCor(corDaNota, { colorindo = false }) { if (documento == null) modelo.mudarCorDaNova(it) else modelo.mudarCor(documento, it) }
 }
 
-private fun detalheDoLink(link: LinkInterno, estado: EstadoWiki): String? {
+private fun detalheDoLink(link: LinkInterno, estado: EstadoNotas): String? {
     val destino = link.id?.let(estado.catalogo::abrir) ?: return null
     val lugar = when (val recorte = link.recorte) {
         is Recorte.Pagina -> "Página ${recorte.numero}"
@@ -464,7 +464,7 @@ private fun SepararSecao(nota: NotaAberta, fechar: () -> Unit, separar: (SecaoDa
 }
 
 @Composable
-private fun LinkQuebrado(link: LinkInterno, estado: EstadoWiki, editavel: Boolean, modelo: WikiViewModel) {
+private fun LinkQuebrado(link: LinkInterno, estado: EstadoNotas, editavel: Boolean, modelo: NotasViewModel) {
     val rotulo = link.rotulo
     var filtro by rememberSaveable { mutableStateOf(rotulo) }
     val achados = remember(estado.catalogo, filtro) {

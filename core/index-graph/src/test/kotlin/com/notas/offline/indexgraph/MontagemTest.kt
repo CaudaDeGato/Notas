@@ -1,12 +1,12 @@
 package com.notas.offline.indexgraph
 
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.arquivos.Caminho
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class MontagemTest {
-    private fun c(texto: String) = CaminhoWiki.de(texto)
+    private fun c(texto: String) = Caminho.de(texto)
 
     @Test fun `secoes ignoram codigo e terminam no titulo do mesmo nivel`() {
         val corpo = "a\n# Um\nx\n## Dois\ny\n```\n# nao\n```\n# Três #\nz"

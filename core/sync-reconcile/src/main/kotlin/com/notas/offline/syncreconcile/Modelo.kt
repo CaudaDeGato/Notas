@@ -1,6 +1,6 @@
 package com.notas.offline.syncreconcile
 
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.arquivos.Caminho
 import com.notas.offline.indexgraph.IdEstavel
 
 enum class TipoConflito(val chave: String) {
@@ -19,29 +19,29 @@ data class Conflito(
     val tipo: TipoConflito,
     val alvoId: IdEstavel?,
     /** Documento que fica bloqueado enquanto o conflito existir. */
-    val documento: CaminhoWiki,
+    val documento: Caminho,
     val titulo: String,
-    val a: CaminhoWiki,
-    val b: CaminhoWiki,
+    val a: Caminho,
+    val b: Caminho,
     /** Arquivos de texto para comparar, quando os dois lados têm um. */
-    val textoA: CaminhoWiki?,
-    val textoB: CaminhoWiki?,
+    val textoA: Caminho?,
+    val textoB: Caminho?,
     val copiaNaMesmaPasta: Boolean,
 ) {
     val chave: String get() = "${tipo.chave}|$a|$b"
-    fun bloqueia(caminho: CaminhoWiki) = caminho == documento || (!copiaNaMesmaPasta && caminho == b)
+    fun bloqueia(caminho: Caminho) = caminho == documento || (!copiaNaMesmaPasta && caminho == b)
 }
 
 /** Proposta que só acontece se o usuário aceitar. */
 sealed interface Sugestao {
-    val arquivo: CaminhoWiki
+    val arquivo: Caminho
     val titulo: String
     val porConteudo: Boolean
     val chave: String
 
     /** [arquivo] parece ser um documento que sumiu do lugar e perdeu o ID: aceitar devolve o ID a ele. */
     data class Religar(
-        override val arquivo: CaminhoWiki,
+        override val arquivo: Caminho,
         val id: IdEstavel,
         override val titulo: String,
         override val porConteudo: Boolean,
@@ -51,8 +51,8 @@ sealed interface Sugestao {
 
     /** [arquivo] solto parece pertencer a um item: aceitar move o arquivo para a pasta dele. */
     data class Anexar(
-        override val arquivo: CaminhoWiki,
-        val item: CaminhoWiki,
+        override val arquivo: Caminho,
+        val item: Caminho,
         override val titulo: String,
     ) : Sugestao {
         override val porConteudo get() = false

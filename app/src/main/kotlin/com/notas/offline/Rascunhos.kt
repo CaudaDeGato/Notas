@@ -1,7 +1,7 @@
 package com.notas.offline
 
 import com.notas.offline.arquivos.ArquivosEmDisco
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.arquivos.Caminho
 import com.notas.offline.arquivos.EscritaAtomica
 import com.notas.offline.arquivos.Precondicao
 import com.notas.offline.arquivos.lerTexto
@@ -20,7 +20,7 @@ import java.io.File
 
 data class Rascunho(
     val pasta: String,
-    val caminho: CaminhoWiki?,
+    val caminho: Caminho?,
     val sha256: String?,
     val titulo: String,
     val texto: String,
@@ -33,7 +33,7 @@ data class Rascunho(
 class Rascunhos(pasta: File) {
     private val ops = ArquivosEmDisco(pasta)
     private val escrita = EscritaAtomica(ops)
-    private val arquivo = CaminhoWiki.de("rascunho.json")
+    private val arquivo = Caminho.de("rascunho.json")
 
     @Synchronized
     fun guardar(rascunho: Rascunho) {
@@ -59,7 +59,7 @@ class Rascunhos(pasta: File) {
         return try {
             val o = Json.parseToJsonElement(ops.lerTexto(arquivo)).jsonObject
             fun campo(nome: String) = o.getValue(nome).jsonPrimitive.contentOrNull
-            Rascunho(campo("pasta")!!, campo("caminho")?.let(CaminhoWiki::de), campo("sha256"), campo("titulo")!!, campo("texto")!!, Detalhes(
+            Rascunho(campo("pasta")!!, campo("caminho")?.let(Caminho::de), campo("sha256"), campo("titulo")!!, campo("texto")!!, Detalhes(
                 tipo = o["tipo"]?.jsonPrimitive?.contentOrNull,
                 campos = o["campos"]?.jsonObject?.mapValues { it.value.jsonPrimitive.content }.orEmpty(),
                 tags = o["tags"]?.jsonArray?.map { it.jsonPrimitive.content }.orEmpty(),

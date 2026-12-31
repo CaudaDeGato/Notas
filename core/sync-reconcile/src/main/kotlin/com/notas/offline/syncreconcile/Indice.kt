@@ -1,6 +1,6 @@
 package com.notas.offline.syncreconcile
 
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.arquivos.Caminho
 import com.notas.offline.indexgraph.IdEstavel
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -17,14 +17,14 @@ import kotlinx.serialization.json.put
 /** [sha256] é nulo em arquivos grandes demais para reler a cada mudança. */
 internal data class ArquivoVisto(val tamanho: Long, val modificadoEmMs: Long, val sha256: String?)
 
-internal data class DocumentoVisto(val id: IdEstavel, val caminho: CaminhoWiki, val titulo: String)
+internal data class DocumentoVisto(val id: IdEstavel, val caminho: Caminho, val titulo: String)
 
 /**
  * O que a última varredura viu. Só existe para comparar com a próxima: se for apagado ou corrompido, a
  * varredura seguinte recomeça do zero e nenhum dado do usuário se perde.
  */
 internal data class Indice(
-    val arquivos: Map<CaminhoWiki, ArquivoVisto> = emptyMap(),
+    val arquivos: Map<Caminho, ArquivoVisto> = emptyMap(),
     /** Inclui documentos que sumiram do disco, para poder reconhecê-los se voltarem. */
     val documentos: Map<IdEstavel, DocumentoVisto> = emptyMap(),
     val registrados: Set<String> = emptySet(),
@@ -56,7 +56,7 @@ internal data class Indice(
             else Indice(
                 arquivos = raiz.getValue("arquivos").jsonObject.entries.associate { (caminho, v) ->
                     val o = v.jsonObject
-                    CaminhoWiki.de(caminho) to ArquivoVisto(
+                    Caminho.de(caminho) to ArquivoVisto(
                         o.getValue("tamanho").jsonPrimitive.long,
                         o.getValue("modificado").jsonPrimitive.long,
                         o["sha256"]?.jsonPrimitive?.contentOrNull,
@@ -66,7 +66,7 @@ internal data class Indice(
                     IdEstavel.lerOuNulo(texto)?.let { id ->
                         id to DocumentoVisto(
                             id,
-                            CaminhoWiki.de(v.jsonObject.getValue("caminho").jsonPrimitive.content),
+                            Caminho.de(v.jsonObject.getValue("caminho").jsonPrimitive.content),
                             v.jsonObject.getValue("titulo").jsonPrimitive.content,
                         )
                     }

@@ -54,7 +54,7 @@ import androidx.pdf.compose.PdfViewer
 import androidx.pdf.compose.PdfViewerState
 import androidx.pdf.compose.rememberPdfViewerState
 import com.notas.offline.ArquivoAberto
-import com.notas.offline.WikiViewModel
+import com.notas.offline.NotasViewModel
 import com.notas.offline.editorreader.R as REditor
 import com.notas.offline.indexgraph.Recorte
 import kotlinx.coroutines.CancellationException
@@ -81,7 +81,7 @@ private suspend fun carregar(carregador: SandboxedPdfLoader, uri: Uri, senha: St
 }
 
 @Composable
-fun TelaPdf(aberto: ArquivoAberto, modelo: WikiViewModel) {
+fun TelaPdf(aberto: ArquivoAberto, modelo: NotasViewModel) {
     val contexto = LocalContext.current
     val carregador = remember { SandboxedPdfLoader(contexto.applicationContext, Dispatchers.IO) }
     // Só na memória da tela: a senha não é guardada.
@@ -118,7 +118,7 @@ private fun PedidoDeSenha(errou: Boolean, aoEnviar: (String) -> Unit) = Column(M
 
 @OptIn(ExperimentalPdfApi::class)
 @Composable
-private fun PdfCompleto(aberto: ArquivoAberto, documento: PdfDocument, paginaPedida: Int, modelo: WikiViewModel) {
+private fun PdfCompleto(aberto: ArquivoAberto, documento: PdfDocument, paginaPedida: Int, modelo: NotasViewModel) {
     val visor = rememberPdfViewerState()
     val total = documento.pageCount
     var carregou by remember { mutableStateOf(false) }

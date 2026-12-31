@@ -67,7 +67,7 @@ internal fun primeiraPagina(arquivo: ParcelFileDescriptor, largura: Int): Bitmap
 
 /**
  * Miniaturas de fotos, PDFs e vídeos. Ficam no cache do app, e não em `derivados/`: podem ser refeitas a qualquer
- * momento e não precisam ocupar a pasta da wiki nem os backups.
+ * momento e não precisam ocupar a pasta das notas nem os backups.
  */
 class Miniaturas(contexto: Context) {
     private val pasta = File(contexto.cacheDir, "miniaturas")

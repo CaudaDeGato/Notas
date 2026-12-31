@@ -37,9 +37,9 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.arquivos.Caminho
 import com.notas.offline.arquivos.EscritaAtomica
-import com.notas.offline.arquivos.EstruturaWiki
+import com.notas.offline.arquivos.Estrutura
 import com.notas.offline.captureocr.Itens
 import com.notas.offline.saf.ArquivosSaf
 import com.notas.offline.saf.Pasta
@@ -66,7 +66,7 @@ class Recebido(val titulo: String, val texto: String, val arquivos: List<Uri>) {
             val texto = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString().orEmpty().trim()
             val arquivos = (IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java).takeIf { intent.action == Intent.ACTION_SEND_MULTIPLE }
                 ?: listOfNotNull(IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)))
-                // Um endereço file:// ou do próprio app faria copiar arquivos internos para a wiki.
+                // Um endereço file:// ou do próprio app faria copiar arquivos internos para a pasta das notas.
                 .filter { it.scheme == ContentResolver.SCHEME_CONTENT && it.authority?.startsWith(pacote) != true }
             val endereco = ENDERECO.find(texto)?.value
             val titulo = listOfNotNull(
@@ -87,13 +87,13 @@ class CompartilharViewModel(app: Application) : AndroidViewModel(app) {
     var erro by mutableStateOf<String?>(null)
         private set
     /** Caminho salvo e se é para abrir em seguida. */
-    var pronto by mutableStateOf<Pair<CaminhoWiki, Boolean>?>(null)
+    var pronto by mutableStateOf<Pair<Caminho, Boolean>?>(null)
         private set
 
     fun salvar(recebido: Recebido, abrir: Boolean) {
         if (salvando || pronto != null) return
         val app = getApplication<Application>()
-        val pasta = PastasEscolhidas(app).atual(Pasta.WIKI)
+        val pasta = PastasEscolhidas(app).atual(Pasta.NOTAS)
         if (pasta == null) {
             erro = "Abra o app uma vez e escolha a pasta das notas."
             return
@@ -105,7 +105,7 @@ class CompartilharViewModel(app: Application) : AndroidViewModel(app) {
                 val caminho = withContext(Dispatchers.IO) {
                     Disco.umaPorVez.withLock {
                         val ops = ArquivosSaf(app.contentResolver, pasta)
-                        EstruturaWiki.garantir(ops)
+                        Estrutura.garantir(ops)
                         val itens = Itens(ops, EscritaAtomica(ops), medir = { caminho -> LeitorDeImagem.medidas { ops.abrirDescritor(caminho) } })
                         val nome = titulo?.trim().orEmpty().ifEmpty { recebido.titulo }
                         val origem = recebido.endereco?.let { endereco ->

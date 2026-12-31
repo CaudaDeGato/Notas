@@ -99,10 +99,10 @@ class TarefaDoLembrete : JobService() {
             try {
                 val lembrete = Lembrete(applicationContext)
                 val pastas = PastasEscolhidas(applicationContext)
-                val wiki = pastas.atual(Pasta.WIKI)
-                if (lembrete.ligado && wiki != null) {
+                val pastaDasNotas = pastas.atual(Pasta.NOTAS)
+                if (lembrete.ligado && pastaDasNotas != null) {
                     val ultimo = pastas.atual(Pasta.BACKUPS)?.let {
-                        val ops = ArquivosSaf(contentResolver, wiki)
+                        val ops = ArquivosSaf(contentResolver, pastaDasNotas)
                         Backup(ops, EscritaAtomica(ops), ArquivosSaf(contentResolver, it)).listar().firstOrNull()?.data
                     }
                     if (lembrete.deveAvisar(ultimo)) lembrete.avisar(ultimo)

@@ -1,6 +1,6 @@
 package com.notas.offline.indexgraph
 
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.arquivos.Caminho
 import com.notas.offline.indexgraph.BotaoDaNota.Tipo
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -34,7 +34,7 @@ class BotaoDaNotaTest {
         assertEquals("*Chá*\n\nCasa\nSenha: a**b**c_5 min_\nx_y_\n\nSite: https://exemplo.com\nBolo", NotaEmTexto.montar("Chá", corpo, emptyMap(), emptyList(), null))
         assertEquals("Casa\nSenha\nx_y_\nSite\nBolo", ComecoDaNota.ler("Chá", corpo))
         assertEquals(corpo, Tempos.marcar(corpo))
-        val nota = Documento(Area.NOTAS, CaminhoWiki.de("notas/a.md"), CaminhoWiki.de("notas/a.md"), null, "Chá", null, emptyList(), 0, emptyList(), emptySet(), texto = "&bcopiar; casa2026 | Senha")
+        val nota = Documento(Area.NOTAS, Caminho.de("notas/a.md"), Caminho.de("notas/a.md"), null, "Chá", null, emptyList(), 0, emptyList(), emptySet(), texto = "&bcopiar; casa2026 | Senha")
         assertEquals("Senha: casa2026", Buscador(Catalogo(listOf(nota), emptyList())).buscar(Consulta.ler("casa2026")).single().trecho)
     }
 }

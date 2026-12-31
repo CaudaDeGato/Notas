@@ -116,7 +116,7 @@ private fun agora(formato: String) = LocalDateTime.now().format(DateTimeFormatte
 
 private fun novoArquivo(contexto: Context, base: String, extensao: String): File {
     val pasta = File(contexto.cacheDir, "fotos").apply { mkdirs() }
-    // O que é de ontem já foi copiado para a wiki.
+    // O que é de ontem já foi copiado para a pasta das notas.
     pasta.listFiles()?.filter { it.lastModified() < System.currentTimeMillis() - 24 * 60 * 60 * 1000L }?.forEach { it.delete() }
     return File(pasta, "$base--${agora("yyyy-MM-dd-HHmmss")}.$extensao")
 }

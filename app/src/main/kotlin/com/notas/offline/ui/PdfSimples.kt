@@ -38,7 +38,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.notas.offline.ArquivoAberto
 import com.notas.offline.editorreader.R as REditor
-import com.notas.offline.WikiViewModel
+import com.notas.offline.NotasViewModel
 import com.notas.offline.indexgraph.Recorte
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -73,7 +73,7 @@ private class Paginas(descritor: ParcelFileDescriptor) {
 
 /** Só mostra as páginas, com o leitor do próprio Android. */
 @Composable
-fun PdfSimples(aberto: ArquivoAberto, paginaPedida: Int, modelo: WikiViewModel) {
+fun PdfSimples(aberto: ArquivoAberto, paginaPedida: Int, modelo: NotasViewModel) {
     var falhou by remember(aberto) { mutableStateOf(false) }
     val paginas by produceState<Paginas?>(null, aberto) {
         val lidas = withContext(Dispatchers.IO) {

@@ -33,8 +33,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import com.notas.offline.WikiViewModel
-import com.notas.offline.arquivos.CaminhoWiki
+import com.notas.offline.NotasViewModel
+import com.notas.offline.arquivos.Caminho
 import com.notas.offline.syncreconcile.Bloco
 import com.notas.offline.syncreconcile.Comparacao
 import com.notas.offline.syncreconcile.Comparado
@@ -44,7 +44,7 @@ import java.time.ZoneId
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun TelaConflito(comparado: Comparado, ocupado: Boolean, modelo: WikiViewModel) {
+fun TelaConflito(comparado: Comparado, ocupado: Boolean, modelo: NotasViewModel) {
     val conflito = comparado.conflito
     val textoA = comparado.a.texto
     val textoB = comparado.b.texto
@@ -96,7 +96,7 @@ fun TelaConflito(comparado: Comparado, ocupado: Boolean, modelo: WikiViewModel) 
 }
 
 @Composable
-private fun Versao(letra: String, caminho: CaminhoWiki, versao: Comparado.Versao, cor: Color) {
+private fun Versao(letra: String, caminho: Caminho, versao: Comparado.Versao, cor: Color) {
     val contexto = LocalContext.current
     Card(shape = MaterialTheme.shapes.extraLarge, colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {

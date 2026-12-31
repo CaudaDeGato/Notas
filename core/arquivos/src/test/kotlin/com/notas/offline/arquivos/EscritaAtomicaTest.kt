@@ -12,11 +12,11 @@ import kotlin.test.assertNull
 
 class EscritaAtomicaTest {
     @TempDir lateinit var raiz: File
-    private val alvo = CaminhoWiki.de("notas/bolo.md")
+    private val alvo = Caminho.de("notas/bolo.md")
     private val disco by lazy { ArquivosEmDisco(raiz) }
     private val escrita by lazy { EscritaAtomica(disco) }
 
-    private fun semear(caminho: CaminhoWiki, texto: String) {
+    private fun semear(caminho: Caminho, texto: String) {
         disco.criarPasta(caminho.pai)
         disco.criar(caminho) { it.write(texto.toByteArray()) }
     }
@@ -74,7 +74,7 @@ class EscritaAtomicaTest {
     @Test fun `gravacao que nao confere e descartada e mantem o original`() {
         val hash = escrita.gravarTexto(alvo, "antigo", Precondicao.NaoExiste)
         val corrompe = object : OperacoesArquivo by disco {
-            override fun criar(caminho: CaminhoWiki, escrever: (OutputStream) -> Unit) {
+            override fun criar(caminho: Caminho, escrever: (OutputStream) -> Unit) {
                 disco.criar(caminho, escrever)
                 File(raiz, caminho.texto).appendText("lixo")
             }
@@ -96,25 +96,34 @@ class EscritaAtomicaTest {
     }
 
     @Test fun `tmp do usuario nao e tocado`() {
-        val doUsuario = CaminhoWiki.de("notas/planilha.tmp")
+        val doUsuario = Caminho.de("notas/planilha.tmp")
         semear(doUsuario, "meu")
         assertEquals(emptyMap(), escrita.recuperarPasta(alvo.pai))
         assertEquals("meu", disco.lerTexto(doUsuario))
     }
 
     @Test fun `caminho nao sai da raiz`() {
-        assertFailsWith<IllegalArgumentException> { CaminhoWiki.de("notas/../../fora") }
-        assertEquals("a/b", CaminhoWiki.de("/a//b/").texto)
+        assertFailsWith<IllegalArgumentException> { Caminho.de("notas/../../fora") }
+        assertEquals("a/b", Caminho.de("/a//b/").texto)
     }
 
     @Test fun `garantir estrutura nao mexe no que existe`() {
-        semear(CaminhoWiki.de("notas/velha.md"), "oi")
-        repeat(2) { EstruturaWiki.garantir(disco) }
-        assertEquals("oi", disco.lerTexto(CaminhoWiki.de("notas/velha.md")))
+        semear(Caminho.de("notas/velha.md"), "oi")
+        repeat(2) { Estrutura.garantir(disco) }
+        assertEquals("oi", disco.lerTexto(Caminho.de("notas/velha.md")))
         assertEquals(
-            listOf("_sistema", "caixa-de-entrada", "itens", "lixeira", "notas"),
-            disco.listar(CaminhoWiki.RAIZ).map { it.caminho.nome },
+            listOf(".nomedia", "_sistema", "caixa-de-entrada", "itens", "lixeira", "notas"),
+            disco.listar(Caminho.RAIZ).map { it.caminho.nome },
         )
+        assertEquals(0L, disco.info(Estrutura.FORA_DA_GALERIA)!!.tamanho)
+    }
+
+    @Test fun `armazenamento que recusa o nomedia nao impede o uso`() {
+        val recusa = object : OperacoesArquivo by disco {
+            override fun criar(caminho: Caminho, escrever: (OutputStream) -> Unit) = throw IOException("nome recusado")
+        }
+        Estrutura.garantir(recusa)
+        assertEquals(true, disco.info(Estrutura.NOTAS)?.ehPasta)
     }
 }
 
@@ -130,12 +139,12 @@ private class MorreNoPasso(private val real: OperacoesArquivo, private val passo
         }
     }
 
-    override fun criar(caminho: CaminhoWiki, escrever: (OutputStream) -> Unit) {
+    override fun criar(caminho: Caminho, escrever: (OutputStream) -> Unit) {
         if (!morto && feitos + 1 == passo) real.criar(caminho) { it.write("no".toByteArray()) } // pela metade
         contar()
         real.criar(caminho, escrever)
     }
 
-    override fun renomear(caminho: CaminhoWiki, novoNome: String) { contar(); real.renomear(caminho, novoNome) }
-    override fun excluirArquivo(caminho: CaminhoWiki) { contar(); real.excluirArquivo(caminho) }
+    override fun renomear(caminho: Caminho, novoNome: String) { contar(); real.renomear(caminho, novoNome) }
+    override fun excluirArquivo(caminho: Caminho) { contar(); real.excluirArquivo(caminho) }
 }

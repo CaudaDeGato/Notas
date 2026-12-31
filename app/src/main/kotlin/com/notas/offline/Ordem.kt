@@ -16,7 +16,7 @@ enum class Ordem(val nome: String) {
     TIPO("Tipo: receitas, manuais e outras"),
 }
 
-/** Como as notas aparecem na Entrada e na Wiki. Cada aba guarda a própria escolha. */
+/** Como as notas aparecem na Entrada e na aba Notas. Cada aba guarda a própria escolha. */
 enum class Visualizacao(val nome: String, @param:DrawableRes val icone: Int) {
     LISTA("Lista", R.drawable.ic_table_rows),
     /** Dois por linha, todos da mesma altura. */

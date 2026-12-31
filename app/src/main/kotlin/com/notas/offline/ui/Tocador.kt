@@ -29,16 +29,16 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import com.notas.offline.ArquivoAberto
-import com.notas.offline.WikiViewModel
+import com.notas.offline.NotasViewModel
 import com.notas.offline.editorreader.R as REditor
 import com.notas.offline.indexgraph.Recorte
 import com.notas.offline.indexgraph.TipoDeArquivo
 import com.notas.offline.tempo
 import kotlinx.coroutines.delay
 
-/** Toca vídeo e áudio da wiki, começando no segundo pedido pelo link. */
+/** Toca vídeo e áudio das notas, começando no segundo pedido pelo link. */
 @Composable
-fun Tocador(aberto: ArquivoAberto, modelo: WikiViewModel) {
+fun Tocador(aberto: ArquivoAberto, modelo: NotasViewModel) {
     val inicio = (aberto.recorte as? Recorte.Tempo)?.segundos ?: 0
     // Guardado para girar a tela não voltar ao começo.
     var posicao by rememberSaveable { mutableLongStateOf(inicio * 1000L) }
@@ -57,7 +57,7 @@ fun Tocador(aberto: ArquivoAberto, modelo: WikiViewModel) {
 
 @OptIn(UnstableApi::class)
 @Composable
-private fun Reproducao(uri: Uri, ehVideo: Boolean, inicial: Long, aoAndar: (Long) -> Unit, modelo: WikiViewModel) {
+private fun Reproducao(uri: Uri, ehVideo: Boolean, inicial: Long, aoAndar: (Long) -> Unit, modelo: NotasViewModel) {
     val contexto = LocalContext.current
     var falhou by remember { mutableStateOf(false) }
     val tocador = remember(uri) {

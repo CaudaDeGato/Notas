@@ -1,7 +1,7 @@
 package com.notas.offline.indexgraph
 
 /**
- * Cabeçalho `---` de uma nota. Lê o subconjunto de YAML usado pela wiki: `chave: valor`,
+ * Cabeçalho `---` de uma nota. Lê o subconjunto de YAML usado pelas notas: `chave: valor`,
  * `chave: [a, b]` e listas com `- item`. Linhas fora disso são ignoradas na leitura e preservadas na escrita.
  */
 class Frontmatter private constructor(

@@ -28,7 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.notas.offline.NotaAberta
 import com.notas.offline.Versao
 import com.notas.offline.Versoes
-import com.notas.offline.WikiViewModel
+import com.notas.offline.NotasViewModel
 import com.notas.offline.editorreader.AcoesLeitura
 import com.notas.offline.editorreader.Escolha
 import com.notas.offline.editorreader.Leitura
@@ -40,7 +40,7 @@ import java.time.format.DateTimeFormatter
 internal val QUANDO = DateTimeFormatter.ofPattern("dd/MM/yyyy 'às' HH:mm")
 
 @Composable
-fun TelaVersoes(nota: NotaAberta, versoes: List<Versao>, modelo: WikiViewModel) {
+fun TelaVersoes(nota: NotaAberta, versoes: List<Versao>, modelo: NotasViewModel) {
     var vendo by rememberSaveable { mutableStateOf<String?>(null) }
     var excluindo by remember { mutableStateOf<List<Versao>?>(null) }
     val aberta = versoes.firstOrNull { it.caminho.texto == vendo }
@@ -79,7 +79,7 @@ fun TelaVersoes(nota: NotaAberta, versoes: List<Versao>, modelo: WikiViewModel) 
 }
 
 @Composable
-private fun UmaVersao(nota: NotaAberta, versao: Versao, modelo: WikiViewModel, excluir: () -> Unit, voltar: () -> Unit) {
+private fun UmaVersao(nota: NotaAberta, versao: Versao, modelo: NotasViewModel, excluir: () -> Unit, voltar: () -> Unit) {
     var comparando by rememberSaveable { mutableStateOf(false) }
     PainelComLista("Até ${versao.quando.format(QUANDO)}", "Fechar", voltar) {
         Escolha(listOf(false to "Como era", true to "O que mudou"), comparando) { comparando = it }
