@@ -1270,6 +1270,7 @@ class AppTest {
             esperar("Conta antiga")
             cenario.onActivity { modelo(it).marcar(Caminho.de("lixeira/velha.md")); modelo(it).selecaoParaLixeira() }
             esperar("Esta nota já está na lixeira.")
+            foto("174-aviso")
         }
     }
 

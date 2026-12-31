@@ -96,7 +96,7 @@ private fun UmaVersao(nota: NotaAberta, versao: Versao, existe: (LinkInterno) ->
             val acoes = remember(existe) { AcoesLeitura(existe, modelo::abrirLinkDaVersao, null, modelo::imagem, modelo::abrirRelativoDaVersao, imagemPronta = modelo::imagemPronta, copiarCor = modelo::copiarCor, copiar = modelo::copiarTexto) }
             Leitura(versao.corpo, acoes, Modifier.weight(1f).fillMaxWidth(), margem = 0.dp, folga = 0.dp, nomeDaNota = versao.titulo, topo = { Text(versao.titulo, style = MaterialTheme.typography.titleLarge) })
         }
-        FlowRow(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        com.notas.offline.editorreader.PeDeBotoes {
             Botao({ modelo.voltarPara(versao) }) { Text("Voltar a esta versão") }
             BotaoTexto(excluir) { Text("Excluir") }
         }

@@ -75,11 +75,7 @@ fun TelaConflito(comparado: Comparado, ocupado: Boolean, modelo: NotasViewModel)
                     items(blocos) { BlocoComparado(it, largo) }
                 }
             }
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                FlowRow(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
+            com.notas.offline.editorreader.PeDeBotoes {
                     Botao({ modelo.resolver(Decisao.MANTER_A) }, enabled = !ocupado) { Text("Manter A") }
                     Botao({ modelo.resolver(Decisao.MANTER_B) }, enabled = !ocupado) { Text("Manter B") }
                     if (comparado.comparavel) {
@@ -89,7 +85,6 @@ fun TelaConflito(comparado: Comparado, ocupado: Boolean, modelo: NotasViewModel)
                         BotaoTonal({ modelo.resolver(Decisao.SEPARAR) }, enabled = !ocupado) { Text("São coisas diferentes") }
                     }
                     BotaoTexto(modelo::adiarConflito, enabled = !ocupado) { Text("Deixar para depois") }
-                }
             }
         }
     }

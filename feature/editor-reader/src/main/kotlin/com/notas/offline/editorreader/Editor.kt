@@ -417,7 +417,7 @@ private fun BarraDeFormatacao(estado: EstadoEditor, habilitado: Boolean, aoAnexa
             }
             Botao(R.drawable.ed_subtitles, "Legenda de foto", aoTocar = acao(Comandos::legenda))
             Botao(R.drawable.ed_comment, "Comentário oculto", aoTocar = acao(Comandos::comentario))
-            ComNome("Nota de rodapé") { BotaoTexto(acao(Comandos::notaDeRodape), enabled = habilitado) { Text("Rodapé") } }
+            Botao(R.drawable.ed_superscript, "Nota de rodapé", aoTocar = acao(Comandos::notaDeRodape))
             Botao(R.drawable.ed_calendar_today, "Data de hoje", aoTocar = acao { Comandos.inserir(it, LocalDate.now().porExtenso()) })
             Botao(R.drawable.ed_toc, "Sumário") { abrir(Janela.SUMARIO) }
         }
@@ -440,14 +440,14 @@ private fun BarraDeBusca(estado: EstadoEditor, fechar: () -> Unit) {
     Surface(Modifier.padding(horizontal = MARGEM_DO_CARTAO), MaterialTheme.shapes.extraLarge, MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CampoDeTexto(termo, { termo = it }, "Buscar", Modifier.weight(1f),
-                    apoio = { if (termo.isNotEmpty()) Text(if (atual >= 0) "${atual + 1} de ${achados.size}" else if (achados.size == 1) "1 encontrado" else "${achados.size} encontrados") })
+                CampoDeProcura(termo, { termo = it }, "Buscar na nota", Modifier.weight(1f),
+                    fim = { if (termo.isNotEmpty()) Text(if (atual >= 0) "${atual + 1} de ${achados.size}" else "${achados.size}", Modifier.padding(end = 16.dp)) })
                 BotaoDeBarra(R.drawable.ed_keyboard_arrow_up, "Anterior") { ir(-1) }
                 BotaoDeBarra(R.drawable.ed_keyboard_arrow_down, "Próximo") { ir(1) }
                 BotaoDeBarra(R.drawable.ed_close, "Fechar busca", aoTocar = fechar)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CampoDeTexto(troca, { troca = it }, "Substituir por", Modifier.weight(1f))
+                CampoDeProcura(troca, { troca = it }, "Substituir por", Modifier.weight(1f), icone = R.drawable.ed_edit)
                 BotaoTexto({ if (atual >= 0) estado.aplicar { Comandos.inserir(it, troca) } else ir(1) }, enabled = achados.isNotEmpty()) { Text("Trocar") }
                 BotaoTexto({ estado.aplicar { substituirTudo(it, termo, troca) } }, enabled = achados.isNotEmpty()) { Text("Todos") }
             }

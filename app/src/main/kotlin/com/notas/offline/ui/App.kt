@@ -213,7 +213,7 @@ fun App(modelo: NotasViewModel, pedidoDeBackup: Int = 0) = CompositionLocalProvi
             else -> 0.dp
         }
         val folgaAgora by animateDpAsState(folga, molaFirme(), label = "folga do aviso")
-        SnackbarHost(avisos, Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = folgaAgora))
+        SnackbarHost(avisos, Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = folgaAgora)) { androidx.compose.material3.Snackbar(it, shape = MaterialTheme.shapes.extraLarge) }
     }
 
     if (adicionando) FolhaDeCaptura("Adicionar", { adicionando = false }) {

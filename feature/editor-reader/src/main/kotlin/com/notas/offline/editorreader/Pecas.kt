@@ -216,11 +216,11 @@ fun Carregando(descricao: String = "Carregando") = Box(Modifier.fillMaxSize(), A
 fun CampoDeProcura(
     texto: String, mudar: (String) -> Unit, dica: String, modifier: Modifier = Modifier,
     opcoes: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), acoes: KeyboardActions = KeyboardActions.Default,
-    fim: (@Composable () -> Unit)? = null,
+    fim: (@Composable () -> Unit)? = null, icone: Int = R.drawable.ed_search,
 ) = TextField(
     texto, mudar, modifier.fillMaxWidth(), singleLine = true, shape = CircleShape,
     placeholder = { Text(dica, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-    leadingIcon = { Icon(painterResource(R.drawable.ed_search), null) }, trailingIcon = fim,
+    leadingIcon = { Icon(painterResource(icone), null) }, trailingIcon = fim,
     keyboardOptions = opcoes, keyboardActions = acoes,
     colors = MaterialTheme.colorScheme.surfaceContainerHigh.let { fundo ->
         TextFieldDefaults.colors(
@@ -245,13 +245,23 @@ fun coresDaBarra(): TopAppBarColors = MaterialTheme.colorScheme.run {
 fun BarraDoAlto(
     titulo: String, sair: String, voltar: () -> Unit, legenda: String? = null,
     rolagem: TopAppBarScrollBehavior? = null, acoes: @Composable RowScope.() -> Unit = {},
-) = TopAppBar(
-    modifier = Modifier.surgeNoVoo(),
-    title = { Text(titulo, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-    subtitle = { if (legenda != null) Text(legenda, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-    navigationIcon = { BotaoIcone(voltar) { Icon(painterResource(R.drawable.ed_arrow_back), sair) } },
-    actions = acoes, scrollBehavior = rolagem, colors = coresDaBarra(),
-)
+) = Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
+    CartaoDeBotoes(Modifier.padding(MARGEM_DO_CARTAO).surgeNoVoo(), ALTURA_DA_BARRA) {
+        BotaoIcone(voltar) { Icon(painterResource(R.drawable.ed_arrow_back), sair) }
+        Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+            Text(titulo, style = MaterialTheme.typography.titleLargeEmphasized, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (legenda != null) Text(legenda, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        acoes()
+    }
+}
+
+/** Botões de decisão no pé de uma tela. */
+@Composable
+fun PeDeBotoes(conteudo: @Composable () -> Unit) =
+    Surface(Modifier.fillMaxWidth().padding(MARGEM_DO_CARTAO), MaterialTheme.shapes.extraLarge, MaterialTheme.colorScheme.surfaceContainer) {
+        androidx.compose.foundation.layout.FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) { conteudo() }
+    }
 
 /**
  * Barra da nota: um cartão com os botões e, abaixo dele, fora do cartão, o título inteiro. Com a rolagem `exitUntilCollapsed`,
