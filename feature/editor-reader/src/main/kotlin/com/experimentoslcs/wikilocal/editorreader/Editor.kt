@@ -467,8 +467,8 @@ private fun JanelaLink(estado: EstadoEditor, fechar: () -> Unit) {
         title = { Text("Link da internet") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CampoDeTexto(rotulo, { rotulo = it }, "Texto")
-                CampoDeTexto(endereco, { endereco = it.trim() }, "Endereço", opcoes = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                CampoDeTexto(rotulo, { rotulo = it }, "Texto", Modifier.fillMaxWidth())
+                CampoDeTexto(endereco, { endereco = it.trim() }, "Endereço", Modifier.fillMaxWidth(), opcoes = KeyboardOptions(keyboardType = KeyboardType.Uri))
             }
         },
         confirmButton = {
@@ -499,11 +499,11 @@ private fun JanelaBotao(estado: EstadoEditor, fechar: () -> Unit, escolherNota: 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Escolha(listOf(BotaoDaNota.Tipo.COPIAR to "Copiar", BotaoDaNota.Tipo.LINK to "Link", BotaoDaNota.Tipo.NOTA to "Nota"), tipo, preencher = true) { tipo = it }
                 when (tipo) {
-                    BotaoDaNota.Tipo.COPIAR -> CampoDeTexto(texto, { texto = it }, "Texto para copiar")
-                    BotaoDaNota.Tipo.LINK -> CampoDeTexto(endereco, { endereco = it.trim() }, "Endereço na internet", opcoes = KeyboardOptions(keyboardType = KeyboardType.Uri))
+                    BotaoDaNota.Tipo.COPIAR -> CampoDeTexto(texto, { texto = it }, "Texto para copiar", Modifier.fillMaxWidth())
+                    BotaoDaNota.Tipo.LINK -> CampoDeTexto(endereco, { endereco = it.trim() }, "Endereço na internet", Modifier.fillMaxWidth(), opcoes = KeyboardOptions(keyboardType = KeyboardType.Uri))
                     BotaoDaNota.Tipo.NOTA -> Unit
                 }
-                CampoDeTexto(nome, { nome = it }, "Nome do botão (opcional)")
+                CampoDeTexto(nome, { nome = it }, "Nome do botão (opcional)", Modifier.fillMaxWidth())
             }
         },
         confirmButton = {
@@ -529,8 +529,8 @@ private fun JanelaContato(contato: Contato, estado: EstadoEditor, fechar: () -> 
         title = { Text(contato.nome) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                CampoDeTexto(valor, { valor = it }, contato.campo, opcoes = KeyboardOptions(keyboardType = contato.teclado))
-                CampoDeTexto(rotulo, { rotulo = it }, "Texto do link (opcional)")
+                CampoDeTexto(valor, { valor = it }, contato.campo, Modifier.fillMaxWidth(), opcoes = KeyboardOptions(keyboardType = contato.teclado))
+                CampoDeTexto(rotulo, { rotulo = it }, "Texto do link (opcional)", Modifier.fillMaxWidth())
             }
         },
         confirmButton = {

@@ -370,7 +370,7 @@ fun TelaNota(nota: NotaAberta, estado: EstadoWiki, modelo: WikiViewModel, captur
             AlertDialog(
                 onDismissRequest = { nomeDoModelo = null },
                 title = { Text("Salvar como modelo") },
-                text = { CampoDeTexto(nome, { nomeDoModelo = it }, "Nome do modelo") },
+                text = { CampoDeTexto(nome, { nomeDoModelo = it }, "Nome do modelo", Modifier.fillMaxWidth()) },
                 confirmButton = { BotaoTexto({ nomeDoModelo = null; modelo.salvarComoModelo(nome) }) { Text("Salvar modelo") } },
                 dismissButton = { BotaoTexto({ nomeDoModelo = null }) { Text("Cancelar") } },
             )
