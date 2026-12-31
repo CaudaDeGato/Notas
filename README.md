@@ -26,10 +26,11 @@ Requer JDK 21 e o Android SDK 37.1.
 ## Versões
 
 Quando a main recebe um `versionName` novo, o GitHub roda os testes, gera o APK e o publica em
-[Releases](https://github.com/CaudaDeGato/wiki-local-app/releases). Suba também o `versionCode`.
+[Releases](https://github.com/CaudaDeGato/wiki-local/releases). Suba também o `versionCode`.
 
-A chave que assina o APK não fica no repositório. O workflow a lê de dois segredos do GitHub Actions: `CHAVE_BASE64`, o arquivo da chave em
-Base64, e `CHAVE_SENHA`. O arquivo `app/assinatura.lineage` só tem certificados públicos: ele prova ao Android que a chave atual substitui a
+A chave que assina o APK não fica no repositório. O workflow a lê de dois segredos do GitHub Actions: `KEYSTORE_B64`, só a chave
+privada (PKCS#8 cifrado com senha) em Base64, e `KEYSTORE_SENHA`, a senha dela. O certificado público dessa chave é `app/assinatura.pem`.
+O arquivo `app/assinatura.lineage` só tem certificados públicos: ele prova ao Android que a chave atual substitui a
 usada até a 0.20.0, para o app atualizar sem ser desinstalado. Nele, a chave antiga precisa manter
 as capacidades `installed data` e `permission`: sem a segunda, o Android recusa a atualização, porque o app declara uma permissão própria. Um APK compilado em outra máquina sai com a chave de depuração dela e não
 instala por cima do publicado.
