@@ -93,6 +93,11 @@ atualizam para a 1.0.0. O pacote do código tem o mesmo nome desde a 1.0.1.
 * **Demais peças do Material 3 Expressive** ficam em `Pecas.kt`, no mesmo módulo: botões que mudam de forma ao toque, itens de lista em
   segmentos, campo de busca, barra do alto e painel de tela inteira. Use-as no lugar das peças originais do Material. Espera longa usa
   `LinearWavyProgressIndicator`, e espera curta usa `Carregando`.
+* **Barras em cartão e caixas redondas**, por decisão de projeto em 31/12/2026: a barra do alto de toda tela (`BarraDoAlto`, `BarraEmCartao` e,
+  nas abas, `BarraDaAba`), os botões do pé (`PeDeBotoes`) e os avisos são cartões soltos das bordas. Toda caixa de texto tem pontas redondas e a
+  cor `caixaDeTexto`: se uma mudar de forma, todas mudam.
+* **Entrada na edição**: o campo, os botões que não cabem na tela e o teclado só chegam depois da animação. Até lá, aparece um pedaço do texto no
+  lugar do campo (`Campo`, em `Editor.kt`). Montar tudo durante a troca a fazia travar e a barra de baixo pular.
 * **Fonte**: Google Sans Flex em todo o app (`Fonte.kt`), por decisão de projeto em 24/12/2026: arredondada em títulos e botões, reta no texto.
   O arquivo foi reduzido de 3,9 MB para 0,6 MB com `fonttools varLib.instancer wdth=100 wght=400:700 opsz=11:36 slnt=-10:0`. Código continua
   na fonte monoespaçada do Android, e o PDF de uma nota, na fonte padrão.

@@ -34,6 +34,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.core.graphics.ColorUtils
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.captureToImage
@@ -145,6 +146,12 @@ class AppTest {
     private fun tocar(descricao: String) {
         tela.waitUntil(10_000) { tela.onAllNodes(hasContentDescription(descricao)).fetchSemanticsNodes().isNotEmpty() }
         tela.onNodeWithContentDescription(descricao).performClick()
+    }
+
+    /** O campo do texto só chega depois da animação, e um texto longo é medido antes em outra thread. */
+    private fun esperarEdicao() {
+        tela.waitUntil(10_000) { tela.onAllNodes(hasSetTextAction() and androidx.compose.ui.test.isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        tela.waitForIdle()
     }
 
     /** O que a pessoa escreveu no título não pode sumir quando o Android encerra o app no meio da edição. */
@@ -450,6 +457,29 @@ class AppTest {
             tocar("Prévia")
             tela.waitForIdle()
             foto("80-previa")
+        }
+    }
+
+    @Test fun `nota muito longa entra na edicao pelo fim, e o campo so chega depois da troca`() {
+        File(pastaDasNotas, "notas").mkdir()
+        File(pastaDasNotas, "notas/longa.md").writeText(
+            "---\ntitulo: Longa\n---\nComeço da nota.\n\n" + (1..150).joinToString("\n\n&nc;\n\n") { "## Parte $it\n\n" + "Uma frase **comum** da parte $it. ".repeat(6) } + "\n\nÚltima linha.",
+        )
+        abrirApp().use {
+            tocarNoTexto("Longa")
+            esperar("Editar", descricao = true)
+            tela.waitForIdle()
+            tela.mainClock.autoAdvance = false
+            tocar("Editar")
+            repeat(10) { i ->
+                tela.mainClock.advanceTimeByFrame()
+                assertEquals("quadro $i", 0, tela.onAllNodes(hasSetTextAction() and hasText("Última linha", substring = true)).fetchSemanticsNodes().size)
+            }
+            foto("204-entrando")
+            tela.mainClock.autoAdvance = true
+            esperarEdicao()
+            tela.onAllNodes(hasSetTextAction()).assertCountEquals(1)
+            foto("205-na-edicao")
         }
     }
 
@@ -956,6 +986,7 @@ class AppTest {
             esperar("Editar", descricao = true)
             tocar("Editar")
             esperar("Salvar")
+            esperarEdicao()
             // A edição abre no fim, com o título recolhido: o único campo é o do texto.
             fun editor() = lateinitEditor(cenario)
             tela.runOnIdle { editor().selecionar(0) }
@@ -996,6 +1027,7 @@ class AppTest {
             if (!leitura) {
                 tocar("Editar")
                 esperar("Salvar")
+                esperarEdicao()
                 val editor = lateinitEditor(cenario)
                 tela.runOnIdle { editor.selecionar(if (paraCima) editor.texto.length / 2 else 0) }
             }
@@ -1288,6 +1320,7 @@ class AppTest {
             esperar("Conta antiga")
             cenario.onActivity { modelo(it).marcar(Caminho.de("lixeira/velha.md")); modelo(it).selecaoParaLixeira() }
             esperar("Esta nota já está na lixeira.")
+            foto("174-aviso")
         }
     }
 

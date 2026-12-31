@@ -2,7 +2,6 @@ package com.notas.offline.ui
 
 import androidx.compose.material3.ShortNavigationBarItemDefaults
 import androidx.compose.runtime.CompositionLocalProvider
-import com.notas.offline.editorreader.coresDaBarra
 import com.notas.offline.editorreader.LocalRiscarMarcados
 import com.notas.offline.editorreader.LocalCobertura
 import com.notas.offline.editorreader.NumeroQueRola
@@ -36,7 +35,6 @@ import com.notas.offline.editorreader.BarraDeBaixo
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.LargeFlexibleTopAppBar
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -109,9 +107,11 @@ import com.notas.offline.editorreader.Escolha
 import com.notas.offline.Ajustes
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.Snackbar
 import com.notas.offline.EstadoNotas
 import com.notas.offline.R
 import com.notas.offline.NotasViewModel
+import com.notas.offline.editorreader.BarraDaAba
 import com.notas.offline.saf.Pasta
 import com.notas.offline.syncreconcile.Sugestao
 
@@ -213,7 +213,7 @@ fun App(modelo: NotasViewModel, pedidoDeBackup: Int = 0) = CompositionLocalProvi
             else -> 0.dp
         }
         val folgaAgora by animateDpAsState(folga, molaFirme(), label = "folga do aviso")
-        SnackbarHost(avisos, Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = folgaAgora))
+        SnackbarHost(avisos, Modifier.align(Alignment.BottomCenter).safeDrawingPadding().padding(bottom = folgaAgora)) { Snackbar(it, shape = MaterialTheme.shapes.extraLarge) }
     }
 
     if (adicionando) FolhaDeCaptura("Adicionar", { adicionando = false }) {
@@ -309,12 +309,12 @@ private fun TelaPrincipal(
     // Uma barra por aba, para que a rolagem de uma não encolha o título da outra.
     val rolagem = key(aba) { TopAppBarDefaults.exitUntilCollapsedScrollBehavior() }
     Scaffold(Modifier.nestedScroll(rolagem.nestedScrollConnection), topBar = {
-        LargeFlexibleTopAppBar({ TituloDaAba(aba.titulo, abertura) }, actions = {
+        BarraDaAba(aba.titulo, rolagem, acoes = {
             AnimatedContent(aba, transitionSpec = { fadeIn(molaFirme()) togetherWith fadeOut(molaFirme()) }, label = "visualização") { vista ->
                 if (vista == Aba.ENTRADA) BotaoDeVisualizacao(modelo.visualDaEntrada, modelo::verEntradaComo)
                 if (vista == Aba.NOTAS) BotaoDeVisualizacao(modelo.visualDasNotas, modelo::verNotasComo)
             }
-        }, scrollBehavior = rolagem, colors = coresDaBarra())
+        }) { TituloDaAba(aba.titulo, abertura) }
     }, bottomBar = {
         // Desce quando um cartão se abre, e volta com ele.
         Box(Modifier.graphicsLayer { translationY = size.height * cobertura().coerceIn(0f, 1f) }) {

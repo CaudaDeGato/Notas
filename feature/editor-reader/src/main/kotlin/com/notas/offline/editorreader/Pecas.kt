@@ -2,7 +2,6 @@ package com.notas.offline.editorreader
 
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.material3.TopAppBarColors
 import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.requiredSize
@@ -11,9 +10,13 @@ import androidx.annotation.DrawableRes
 import android.graphics.Canvas
 import android.graphics.Bitmap
 import android.content.Context
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
@@ -49,14 +52,13 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -65,10 +67,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -167,7 +171,7 @@ internal fun larguraDoDesenho(contexto: Context, @DrawableRes icone: Int): Close
     if (colunas.isEmpty()) 0f..1f else colunas.first() / lado.toFloat()..(colunas.last() + 1) / lado.toFloat()
 }
 
-/** Campo de texto do Material 3 Expressive: cheio, de cantos redondos e sem linha embaixo. */
+/** Campo de texto do Material 3 Expressive: cheio, de pontas redondas e sem linha embaixo. */
 @Composable
 fun CampoDeTexto(
     texto: String, mudar: (String) -> Unit, rotulo: String, modifier: Modifier = Modifier, enabled: Boolean = true, erro: Boolean = false,
@@ -175,7 +179,7 @@ fun CampoDeTexto(
     opcoes: KeyboardOptions = KeyboardOptions.Default, acoes: KeyboardActions = KeyboardActions.Default,
 ) = TextField(
     texto, mudar, modifier, enabled, singleLine = true, isError = erro, label = { Text(rotulo) }, supportingText = apoio,
-    visualTransformation = transformar, keyboardOptions = opcoes, keyboardActions = acoes, shape = TextFieldDefaults.roundedShape,
+    visualTransformation = transformar, keyboardOptions = opcoes, keyboardActions = acoes, shape = CircleShape,
     // Uma cor só dela, para aparecer também dentro de um cartão ou de uma janela.
     colors = MaterialTheme.colorScheme.caixaDeTexto.let { fundo ->
         TextFieldDefaults.tonalColors().copy(
@@ -217,13 +221,13 @@ fun Carregando(descricao: String = "Carregando") = Box(Modifier.fillMaxSize(), A
 fun CampoDeProcura(
     texto: String, mudar: (String) -> Unit, dica: String, modifier: Modifier = Modifier,
     opcoes: KeyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), acoes: KeyboardActions = KeyboardActions.Default,
-    fim: (@Composable () -> Unit)? = null,
+    fim: (@Composable () -> Unit)? = null, icone: Int = R.drawable.ed_search,
 ) = TextField(
     texto, mudar, modifier.fillMaxWidth(), singleLine = true, shape = CircleShape,
     placeholder = { Text(dica, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-    leadingIcon = { Icon(painterResource(R.drawable.ed_search), null) }, trailingIcon = fim,
+    leadingIcon = { Icon(painterResource(icone), null) }, trailingIcon = fim,
     keyboardOptions = opcoes, keyboardActions = acoes,
-    colors = MaterialTheme.colorScheme.surfaceContainerHigh.let { fundo ->
+    colors = MaterialTheme.colorScheme.caixaDeTexto.let { fundo ->
         TextFieldDefaults.colors(
             focusedContainerColor = fundo, unfocusedContainerColor = fundo,
             cursorColor = MaterialTheme.colorScheme.cursorSobre(fundo),
@@ -234,26 +238,29 @@ fun CampoDeProcura(
     },
 )
 
-/** Os botões têm a cor do título. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun coresDaBarra(): TopAppBarColors = MaterialTheme.colorScheme.run {
-    TopAppBarDefaults.topAppBarColors(navigationIconContentColor = onSurface, titleContentColor = onSurface, actionIconContentColor = onSurface)
-}
-
 /** Barra do alto das telas internas. [sair] é o que o leitor de tela diz no botão de voltar. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun BarraDoAlto(
     titulo: String, sair: String, voltar: () -> Unit, legenda: String? = null,
-    rolagem: TopAppBarScrollBehavior? = null, acoes: @Composable RowScope.() -> Unit = {},
-) = TopAppBar(
-    modifier = Modifier.surgeNoVoo(),
-    title = { Text(titulo, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-    subtitle = { if (legenda != null) Text(legenda, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-    navigationIcon = { BotaoIcone(voltar) { Icon(painterResource(R.drawable.ed_arrow_back), sair) } },
-    actions = acoes, scrollBehavior = rolagem, colors = coresDaBarra(),
-)
+    acoes: @Composable RowScope.() -> Unit = {},
+) = Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top))) {
+    CartaoDeBotoes(Modifier.padding(MARGEM_DO_CARTAO).surgeNoVoo(), ALTURA_DA_BARRA) {
+        BotaoIcone(voltar) { Icon(painterResource(R.drawable.ed_arrow_back), sair) }
+        Column(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+            Text(titulo, style = MaterialTheme.typography.titleLargeEmphasized, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (legenda != null) Text(legenda, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        acoes()
+    }
+}
+
+/** Botões de decisão no pé de uma tela, em um cartão como o da barra do alto. */
+@Composable
+fun PeDeBotoes(conteudo: @Composable () -> Unit) =
+    Surface(Modifier.fillMaxWidth().padding(MARGEM_DO_CARTAO), MaterialTheme.shapes.extraLarge, MaterialTheme.colorScheme.surfaceContainer) {
+        FlowRow(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), Arrangement.spacedBy(8.dp)) { conteudo() }
+    }
 
 /**
  * Barra da nota: um cartão com os botões e, abaixo dele, fora do cartão, o título inteiro. Com a rolagem `exitUntilCollapsed`,
@@ -282,22 +289,64 @@ fun BarraEmCartao(
             )
             acoes()
         }
-        Box(
-            Modifier.fillMaxWidth().graphicsLayer { clip = voo?.origem == null }
-                .layout { medida, limites ->
-                    val pronto = medida.measure(limites)
-                    val limite = -pronto.height.toFloat()
-                    if (estado.heightOffsetLimit != limite) estado.heightOffsetLimit = limite
-                    // O título pode ter ficado mais baixo do que já estava recolhido.
-                    if (estado.heightOffset < limite) estado.heightOffset = limite
-                    val sobe = estado.heightOffset.roundToInt()
-                    layout(pronto.width, pronto.height + sobe) { pronto.place(0, sobe) }
-                }
-                .graphicsLayer { alpha = (1 - estado.collapsedFraction * 2).coerceIn(0f, 1f) }
-                .then(if (recolhido) Modifier.clearAndSetSemantics {} else Modifier)
-                // Alinha com o texto da nota, que fica dentro do cartão.
-                .padding(start = MARGEM_DO_CARTAO + RECUO_DO_CARTAO, end = MARGEM_DO_CARTAO + RECUO_DO_CARTAO, top = 4.dp, bottom = 12.dp),
-        ) { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) { tituloInteiro() } }
+        TituloQueRecolhe(
+            rolagem, recolhido, Modifier.graphicsLayer { clip = voo?.origem == null },
+            // Alinha com o texto da nota, que fica dentro do cartão.
+            PaddingValues(start = MARGEM_DO_CARTAO + RECUO_DO_CARTAO, end = MARGEM_DO_CARTAO + RECUO_DO_CARTAO, top = 4.dp, bottom = 12.dp), tituloInteiro,
+        )
+    }
+}
+
+/** O título inteiro, que sobe e some por trás do cartão com a rolagem. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TituloQueRecolhe(rolagem: TopAppBarScrollBehavior, recolhido: Boolean, modifier: Modifier, margem: PaddingValues, titulo: @Composable () -> Unit) {
+    val estado = rolagem.state
+    Box(
+        Modifier.fillMaxWidth().then(modifier)
+            .layout { medida, limites ->
+                val pronto = medida.measure(limites)
+                val limite = -pronto.height.toFloat()
+                if (estado.heightOffsetLimit != limite) estado.heightOffsetLimit = limite
+                // O título pode ter ficado mais baixo do que já estava recolhido.
+                if (estado.heightOffset < limite) estado.heightOffset = limite
+                val sobe = estado.heightOffset.roundToInt()
+                layout(pronto.width, pronto.height + sobe) { pronto.place(0, sobe) }
+            }
+            .graphicsLayer { alpha = (1 - estado.collapsedFraction * 2).coerceIn(0f, 1f) }
+            .then(if (recolhido) Modifier.clearAndSetSemantics {} else Modifier)
+            .padding(margem),
+    ) { CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) { titulo() } }
+}
+
+/**
+ * Barra das abas da tela principal: com a lista no alto, só o título grande; ao rolar, o mesmo cartão das outras barras.
+ * O fundo dela é o da tela, para a lista não aparecer em volta do cartão.
+ */
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun BarraDaAba(titulo: String, rolagem: TopAppBarScrollBehavior, acoes: @Composable RowScope.() -> Unit, tituloInteiro: @Composable () -> Unit) {
+    val estado = rolagem.state
+    val recolhido by remember(estado) { derivedStateOf { estado.collapsedFraction > 0.5f } }
+    val cartao = MaterialTheme.colorScheme.surfaceContainer
+    Column(Modifier.background(MaterialTheme.colorScheme.background).windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal))) {
+        Row(
+            Modifier.padding(MARGEM_DO_CARTAO).fillMaxWidth().clip(CircleShape).drawBehind { drawRect(cartao, alpha = ((estado.collapsedFraction - 0.5f) * 2).coerceIn(0f, 1f)) }
+                .heightIn(min = ALTURA_DA_BARRA),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                titulo,
+                // Só um dos dois títulos existe para o leitor de tela.
+                Modifier.weight(1f).padding(horizontal = 16.dp).graphicsLayer { alpha = ((estado.collapsedFraction - 0.5f) * 2).coerceIn(0f, 1f) }
+                    .then(if (recolhido) Modifier else Modifier.clearAndSetSemantics {}),
+                style = MaterialTheme.typography.titleLargeEmphasized, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            acoes()
+        }
+        TituloQueRecolhe(rolagem, recolhido, Modifier.clipToBounds(), PaddingValues(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+            ProvideTextStyle(MaterialTheme.typography.displaySmall, tituloInteiro)
+        }
     }
 }
 
@@ -326,19 +375,18 @@ fun BarraDeBaixo(modifier: Modifier = Modifier, conteudo: @Composable RowScope.(
 @Composable
 fun Separador(modifier: Modifier = Modifier) = HorizontalDivider(modifier, color = LocalContentColor.current.copy(alpha = 0.3f))
 
-/** Tudo menos o alto, que fica com a barra: assim a cor dela vai até a borda da tela. */
+/** Tudo menos o alto, que fica com a barra. */
 @Composable
 fun Modifier.semBordas() = windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
 
-/** Tela inteira com barra do alto, para usar em uma [Camada] ou [Tela], que cuidam do voltar. Os painéis do editor não usam Dialog. */
-@OptIn(ExperimentalMaterial3Api::class)
+/** Tela inteira com barra do alto, para usar em uma [Camada] ou [Tela], que cuidam do voltar. Os painéis do editor não usam Dialog. [pe] fica fora da margem do conteúdo, como a barra. */
 @Composable
-fun PainelComLista(titulo: String, sair: String, fechar: () -> Unit, conteudo: @Composable ColumnScope.() -> Unit) {
-    val rolagem = TopAppBarDefaults.pinnedScrollBehavior()
+fun PainelComLista(titulo: String, sair: String, fechar: () -> Unit, pe: @Composable () -> Unit = {}, conteudo: @Composable ColumnScope.() -> Unit) {
     Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.semBordas().nestedScroll(rolagem.nestedScrollConnection)) {
-            BarraDoAlto(titulo, sair, fechar, rolagem = rolagem)
+        Column(Modifier.semBordas()) {
+            BarraDoAlto(titulo, sair, fechar)
             Column(Modifier.weight(1f).padding(start = 16.dp, end = 16.dp, top = 8.dp), content = conteudo)
+            pe()
         }
     }
 }

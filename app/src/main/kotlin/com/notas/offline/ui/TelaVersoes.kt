@@ -5,7 +5,6 @@ import com.notas.offline.indexgraph.LinkInterno
 import com.notas.offline.editorreader.Camada
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +34,7 @@ import com.notas.offline.editorreader.AcoesLeitura
 import com.notas.offline.editorreader.Escolha
 import com.notas.offline.editorreader.Leitura
 import com.notas.offline.editorreader.PainelComLista
+import com.notas.offline.editorreader.PeDeBotoes
 import com.notas.offline.syncreconcile.Comparacao
 import java.time.format.DateTimeFormatter
 
@@ -84,7 +84,12 @@ fun TelaVersoes(nota: NotaAberta, versoes: List<Versao>, catalogo: Catalogo, mod
 @Composable
 private fun UmaVersao(nota: NotaAberta, versao: Versao, existe: (LinkInterno) -> Boolean, modelo: NotasViewModel, excluir: () -> Unit, voltar: () -> Unit) {
     var comparando by rememberSaveable { mutableStateOf(false) }
-    PainelComLista("Até ${versao.quando.format(QUANDO)}", "Fechar", voltar) {
+    PainelComLista("Até ${versao.quando.format(QUANDO)}", "Fechar", voltar, pe = {
+        PeDeBotoes {
+            Botao({ modelo.voltarPara(versao) }) { Text("Voltar a esta versão") }
+            BotaoTexto(excluir) { Text("Excluir") }
+        }
+    }) {
         Escolha(listOf(false to "Como era", true to "O que mudou"), comparando) { comparando = it }
         if (comparando) {
             val blocos = remember(versao, nota) { Comparacao.blocos(versao.corpo, nota.corpo) }
@@ -95,10 +100,6 @@ private fun UmaVersao(nota: NotaAberta, versao: Versao, existe: (LinkInterno) ->
         } else {
             val acoes = remember(existe) { AcoesLeitura(existe, modelo::abrirLinkDaVersao, null, modelo::imagem, modelo::abrirRelativoDaVersao, imagemPronta = modelo::imagemPronta, copiarCor = modelo::copiarCor, copiar = modelo::copiarTexto) }
             Leitura(versao.corpo, acoes, Modifier.weight(1f).fillMaxWidth(), margem = 0.dp, folga = 0.dp, nomeDaNota = versao.titulo, topo = { Text(versao.titulo, style = MaterialTheme.typography.titleLarge) })
-        }
-        FlowRow(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Botao({ modelo.voltarPara(versao) }) { Text("Voltar a esta versão") }
-            BotaoTexto(excluir) { Text("Excluir") }
         }
     }
 }

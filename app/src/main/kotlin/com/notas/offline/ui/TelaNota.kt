@@ -42,6 +42,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.provider.AlarmClock
+import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -72,6 +73,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -169,13 +171,17 @@ fun TelaNota(nota: NotaAberta, estado: EstadoNotas, modelo: NotasViewModel, capt
 
     // A nota se abre do alto. Entre ler e editar, o título volta inteiro; a busca precisa do espaço dele.
     val rolagem = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val situacao = Triple(editor != null, previa, buscando)
+    var abriuRolado by remember(editor == null) { mutableStateOf(false) }
+    // O texto que abre no fim já está rolado, e o título fica na barra.
+    val recolher = buscando || abriuRolado && !previa
+    val situacao = listOf(editor != null, previa, buscando, abriuRolado)
     val anterior = remember { arrayOf(situacao) }
     LaunchedEffect(situacao) {
         if (anterior[0] == situacao) return@LaunchedEffect
         anterior[0] = situacao
+        withFrameNanos { }
         rolagem.state.run {
-            val alvo = if (buscando) heightOffsetLimit else 0f
+            val alvo = if (recolher) heightOffsetLimit else 0f
             if (heightOffset != alvo) animate(heightOffset, alvo, animationSpec = molaFirme()) { valor, _ -> heightOffset = valor }
         }
     }
@@ -285,6 +291,8 @@ fun TelaNota(nota: NotaAberta, estado: EstadoNotas, modelo: NotasViewModel, capt
                             mostrarPrevia = previa, buscando = buscando,
                             aoFecharBusca = { buscando = false },
                             comFoco = !colinha && !colorindo,
+                            chegou = transition.currentState == EnterExitState.Visible,
+                            aoAbrir = { abriuRolado = it },
                             modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
                             aoAnexar = { anexando = true },
                             aoReceberImagem = { modelo.receber("", listOf(imagemDoTeclado(contexto.contentResolver, it))) },
@@ -333,10 +341,12 @@ fun TelaNota(nota: NotaAberta, estado: EstadoNotas, modelo: NotasViewModel, capt
     ComCores(emTransicao(corDaNota?.esquemaDosPaineis ?: MaterialTheme.colorScheme)) {
         if (editor != null) {
             val destinos = remember(estado.catalogo) {
-                estado.catalogo.documentos.sortedBy { it.titulo.lowercase() }
-                    .map { DestinoDeLink(it.caminho.texto, it.titulo, it.caminho.texto, it.secoes.toList()) }
+                lazy {
+                    estado.catalogo.documentos.sortedBy { it.titulo.lowercase() }
+                        .map { DestinoDeLink(it.caminho.texto, it.titulo, it.caminho.texto, it.secoes.toList()) }
+                }
             }
-            PaineisDoEditor(editor, janelas, destinos, { destino, secao -> modelo.montarLink(destino.chave, secao) }, colinha) { colinha = false }
+            PaineisDoEditor(editor, janelas, destinos::value, { destino, secao -> modelo.montarLink(destino.chave, secao) }, colinha) { colinha = false }
         }
         Camada(vendoSumario && editor == null, { vendoSumario = false }) {
             PainelComLista("Sumário", "Fechar", { vendoSumario = false }) {

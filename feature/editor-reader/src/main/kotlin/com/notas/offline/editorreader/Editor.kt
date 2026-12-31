@@ -21,6 +21,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.itemsIndexed
 import android.view.inputmethod.InputContentInfo
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.EnterExitState
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,10 +53,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -69,11 +72,16 @@ import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalFontFamilyResolver
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -84,10 +92,13 @@ import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.notas.offline.indexgraph.BotaoDaNota
 import java.time.LocalDate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Uma nota que pode ser ligado pelo editor. */
 data class DestinoDeLink(val chave: String, val titulo: String, val detalhe: String, val secoes: List<String>)
@@ -139,6 +150,10 @@ fun EditorMarkdown(
     /** Falso enquanto a colinha está na frente. */
     comFoco: Boolean,
     modifier: Modifier = Modifier,
+    /** Falso enquanto a tela ainda troca da leitura para a edição. */
+    chegou: Boolean = true,
+    /** O texto aparece, já rolado até o cursor ou não. */
+    aoAbrir: (rolado: Boolean) -> Unit = {},
     /** Abre a escolha de foto ou arquivo para guardar junto da nota. */
     aoAnexar: () -> Unit = {},
     /** Imagem colada pelo teclado. */
@@ -146,9 +161,9 @@ fun EditorMarkdown(
 ) = BoxWithConstraints(modifier) {
     val largo = maxWidth >= 840.dp
     val noAlto by animateDpAsState(if (buscando) MARGEM_DO_CARTAO else 0.dp, molaFirme(), label = "espaço da busca")
-    val campo: @Composable (Modifier) -> Unit = { m ->
+    val campo: @Composable (Modifier, Boolean) -> Unit = { m, parado ->
         Campo(
-            estado, habilitado, aoSalvar, comFoco && janelas.aberta == null && habilitado, aoReceberImagem,
+            estado, chegou && parado, aoAbrir, habilitado, aoSalvar, comFoco && janelas.aberta == null && habilitado, aoReceberImagem,
             m.padding(start = MARGEM_DO_CARTAO, end = MARGEM_DO_CARTAO, top = noAlto, bottom = MARGEM_DO_CARTAO),
         ) { janelas.aberta = it }
     }
@@ -158,13 +173,13 @@ fun EditorMarkdown(
             BarraDeBusca(estado, aoFecharBusca)
         }
         if (largo) Row(Modifier.weight(1f)) {
-            campo(Modifier.weight(1f))
+            campo(Modifier.weight(1f), true)
             if (mostrarPrevia) previa(Modifier.weight(1f))
         } else AnimatedContent(mostrarPrevia, Modifier.weight(1f).fillMaxWidth(), transitionSpec = { trocaDeTexto() }, label = "prévia") { mostrar ->
-            if (mostrar) previa(Modifier.fillMaxWidth()) else campo(Modifier.fillMaxWidth())
+            if (mostrar) previa(Modifier.fillMaxWidth()) else campo(Modifier.fillMaxWidth(), transition.currentState == EnterExitState.Visible)
         }
         AnimatedVisibility(largo || !mostrarPrevia, enter = expandVertically(molaFirme()) + fadeIn(molaFirme()), exit = shrinkVertically(molaFirme()) + fadeOut(molaFirme())) {
-            BarraDeFormatacao(estado, habilitado, aoAnexar) { janelas.aberta = it }
+            BarraDeFormatacao(estado, chegou, habilitado, aoAnexar) { janelas.aberta = it }
         }
     }
 }
@@ -175,7 +190,7 @@ fun EditorMarkdown(
  */
 @Composable
 fun PaineisDoEditor(
-    estado: EstadoEditor, janelas: JanelasDoEditor, destinos: List<DestinoDeLink>, montarLink: suspend (DestinoDeLink, secao: String?) -> String?,
+    estado: EstadoEditor, janelas: JanelasDoEditor, destinos: () -> List<DestinoDeLink>, montarLink: suspend (DestinoDeLink, secao: String?) -> String?,
     mostrarColinha: Boolean, aoFecharColinha: () -> Unit,
 ) {
     var pedido by remember { mutableStateOf<PedidoDeLink?>(null) }
@@ -194,8 +209,8 @@ fun PaineisDoEditor(
         pedido = null
     }
     val fechar = janelas::fechar
-    Camada(janelas.aberta == Janela.INTERNO, fechar) { PainelLinkInterno(destinos, fechar) { pedido = it; fechar() } }
-    Camada(janelas.aberta == Janela.NOTA_DO_BOTAO, fechar) { PainelLinkInterno(destinos, fechar, paraBotao = true) { pedido = it.copy(emCartao = false, botao = nomeDoBotao); fechar() } }
+    Camada(janelas.aberta == Janela.INTERNO, fechar) { PainelLinkInterno(destinos(), fechar) { pedido = it; fechar() } }
+    Camada(janelas.aberta == Janela.NOTA_DO_BOTAO, fechar) { PainelLinkInterno(destinos(), fechar, paraBotao = true) { pedido = it.copy(emCartao = false, botao = nomeDoBotao); fechar() } }
     Camada(janelas.aberta == Janela.SUMARIO, fechar) { PainelSumario(estado, fechar) }
     Camada(janelas.aberta == Janela.DETALHES, fechar) { PainelDetalhes(estado, fechar) }
     Camada(mostrarColinha, aoFecharColinha) { PainelColinha(aoFecharColinha) }
@@ -207,18 +222,52 @@ fun PaineisDoEditor(
     }
 }
 
+private const val DICA = "Escreva em Markdown. Digite [[ para ligar a outra nota."
+
+/** Letras que bastam para encher a tela. Acima disso, vale medir o texto antes, fora da thread da tela. */
+private const val TEXTO_LONGO = 4_000
+
+/** O fim do texto que enche a tela, a partir do começo de uma linha. */
+internal fun fimDoTexto(texto: String): String = texto.substring(texto.lastIndexOf('\n', (texto.length - TEXTO_LONGO).coerceAtLeast(0)) + 1)
+
+/**
+ * Montar o campo e chamar o teclado no meio da animação de entrada a faria travar, e a barra de baixo pularia com o teclado.
+ * Até a tela parar ([chegou]), aparece no lugar dele só a parte do texto em que a edição abre, que é o fim quando o cursor está lá.
+ * [aoAbrir] diz se o texto já abre rolado.
+ */
 @Composable
 private fun Campo(
-    estado: EstadoEditor, habilitado: Boolean, aoSalvar: () -> Unit,
+    estado: EstadoEditor, chegou: Boolean, aoAbrir: (Boolean) -> Unit, habilitado: Boolean, aoSalvar: () -> Unit,
     comFoco: Boolean, aoReceberImagem: (InputContentInfo) -> Unit, modifier: Modifier, abrir: (Janela) -> Unit,
 ) {
     val cores = MaterialTheme.colorScheme
     val letraDeTitulo = MaterialTheme.typography.headlineSmallEmphasized.fontFamily
     val realce = remember(cores, letraDeTitulo) { RealceVisual(cores, letraDeTitulo) }
+    val letra = MaterialTheme.typography.bodyLarge.copy(color = cores.onSurface)
+    val noFim = remember { estado.valor.selection.end == estado.texto.length }
+    var medidoAntes by remember { mutableStateOf(chegou || estado.texto.length < TEXTO_LONGO) }
+    var pronto by remember { mutableStateOf(chegou) }
+    val fontes = LocalFontFamilyResolver.current
+    val densidade = LocalDensity.current
+    val sentido = LocalLayoutDirection.current
+    LaunchedEffect(Unit) {
+        if (medidoAntes) return@LaunchedEffect
+        val texto = estado.valor.annotatedString
+        // As palavras medidas aqui ficam guardadas pelo Android, e a medida de verdade sai mais depressa.
+        withContext(Dispatchers.Default) { TextMeasurer(fontes, densidade, sentido, cacheSize = 0).measure(realce.filter(texto).text, letra) }
+        medidoAntes = true
+    }
+    LaunchedEffect(chegou, medidoAntes) { if (chegou && medidoAntes) pronto = true }
     val foco = remember { FocusRequester() }
     // Ao fechar um painel, a escrita continua de onde parou.
-    LaunchedEffect(comFoco) { if (comFoco) foco.requestFocus() }
-    val rolagem = rememberScrollState()
+    LaunchedEffect(comFoco, pronto) {
+        if (!comFoco || !pronto) return@LaunchedEffect
+        // O teclado só começa a subir depois do quadro que mede o texto.
+        repeat(2) { withFrameNanos { } }
+        foco.requestFocus()
+    }
+    // Com o cursor no fim, já abre lá. O valor é ajustado ao tamanho do texto quando ele é medido.
+    val rolagem = rememberScrollState(if (noFim) Int.MAX_VALUE else 0)
     val medido = remember { arrayOfNulls<TextLayoutResult>(1) }
     val recuo = with(LocalDensity.current) { RECUO_DO_CARTAO.toPx() }
     val arrastada = remember(rolagem, recuo) { PontaDaSelecao(rolagem, recuo) { medido[0] } }
@@ -229,7 +278,19 @@ private fun Campo(
             .semantics { verticalScrollAxisRange = ScrollAxisRange({ rolagem.value.toFloat() }, { rolagem.maxValue.toFloat() }) }
             .scrollableArea(rolagem, Orientation.Vertical, enabled = true),
     ) {
-        ComImagensDoTeclado(aoReceberImagem) { BasicTextField(
+        if (!pronto) {
+            val parte = remember(realce) { realce.pintar(estado.texto.let { if (noFim) fimDoTexto(it) else it.take(TEXTO_LONGO) }) }
+            Box(
+                Modifier.fillMaxSize().clearAndSetSemantics {}.layout { medida, limites ->
+                    val pronta = medida.measure(limites.copy(minHeight = 0, maxHeight = Constraints.Infinity))
+                    val sobra = (pronta.height - limites.maxHeight).coerceAtLeast(0)
+                    layout(limites.maxWidth, limites.maxHeight) {
+                        aoAbrir(noFim && sobra > 0)
+                        pronta.place(0, if (noFim) -sobra else 0)
+                    }
+                }.padding(RECUO_DO_CARTAO).padding(bottom = 48.dp),
+            ) { ComDica(estado.texto.isEmpty(), DICA) { Text(parte, style = letra) } }
+        } else ComImagensDoTeclado(aoReceberImagem) { BasicTextField(
             value = estado.valor,
             onValueChange = { novo ->
                 val antes = estado.texto
@@ -242,7 +303,7 @@ private fun Campo(
             modifier = Modifier.fillMaxSize().focusRequester(foco)
                 .onPreviewKeyEvent { atalho(it, estado, aoSalvar, abrir) },
             enabled = habilitado,
-            textStyle = MaterialTheme.typography.bodyLarge.copy(color = cores.onSurface),
+            textStyle = letra,
             cursorBrush = SolidColor(cores.primary),
             keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             visualTransformation = realce,
@@ -250,7 +311,7 @@ private fun Campo(
             // O campo fica parado e o texto rola dentro dele: ao arrastar a seleção até a borda, ela segue com o texto que chega.
             decorationBox = { campo ->
                 Box(Modifier.fillMaxSize().verticalScroll(rolagem, enabled = false).padding(RECUO_DO_CARTAO).padding(bottom = 48.dp)) {
-                    ComDica(estado.texto.isEmpty(), "Escreva em Markdown. Digite [[ para ligar a outra nota.", campo = campo)
+                    ComDica(estado.texto.isEmpty(), DICA, campo = campo)
                 }
             },
         ) }
@@ -306,10 +367,18 @@ private fun atalho(
 }
 
 private class RealceVisual(private val cores: ColorScheme, private val letraDeTitulo: FontFamily?) : VisualTransformation {
+    /** O último texto pintado: mover o cursor não muda as cores. */
+    @Volatile private var ultimo: AnnotatedString? = null
+
     override fun filter(text: AnnotatedString): TransformedText {
-        val pintado = AnnotatedString.Builder(text.text)
-        Realce.trechos(text.text).forEach { pintado.addStyle(estilo(it), it.inicio, it.fim) }
-        return TransformedText(pintado.toAnnotatedString(), OffsetMapping.Identity)
+        val pintado = ultimo?.takeIf { it.text == text.text } ?: pintar(text.text).also { ultimo = it }
+        return TransformedText(pintado, OffsetMapping.Identity)
+    }
+
+    fun pintar(texto: String): AnnotatedString {
+        val pintado = AnnotatedString.Builder(texto)
+        Realce.trechos(texto).forEach { pintado.addStyle(estilo(it), it.inicio, it.fim) }
+        return pintado.toAnnotatedString()
     }
 
     private fun estilo(t: Trecho) = when (t.estilo) {
@@ -342,13 +411,19 @@ private fun ComNome(nome: String, botao: @Composable () -> Unit) {
     }
 }
 
+/** Grupos de botões que ficam fora da tela quando a barra aparece. */
+private const val PARTES_DA_BARRA = 7
+
 @Composable
-private fun BarraDeFormatacao(estado: EstadoEditor, habilitado: Boolean, aoAnexar: () -> Unit, abrir: (Janela) -> Unit) {
+private fun BarraDeFormatacao(estado: EstadoEditor, chegou: Boolean, habilitado: Boolean, aoAnexar: () -> Unit, abrir: (Janela) -> Unit) {
     var titulos by remember { mutableStateOf(false) }
     var tabela by remember { mutableStateOf(false) }
     var contato by remember { mutableStateOf(false) }
     var simbolos by remember { mutableStateOf(false) }
     val acao = { comando: (Edicao) -> Edicao -> { estado.aplicar(comando) } }
+    // Na entrada, só os botões que cabem na tela; os outros vêm depois da animação, uma parte por quadro.
+    var partes by remember { mutableIntStateOf(if (chegou) PARTES_DA_BARRA else 0) }
+    LaunchedEffect(chegou) { if (chegou) while (partes < PARTES_DA_BARRA) { withFrameNanos { }; partes++ } }
 
     @Composable
     fun Botao(@DrawableRes icone: Int, nome: String, ativo: Boolean = true, aoTocar: () -> Unit) =
@@ -371,55 +446,69 @@ private fun BarraDeFormatacao(estado: EstadoEditor, habilitado: Boolean, aoAnexa
             Botao(R.drawable.ed_strikethrough_s, "Tachado", aoTocar = acao { Comandos.envolver(it, "~~") })
             Botao(R.drawable.ed_format_clear, "Limpar formatação", aoTocar = acao(Comandos::limparFormatacao))
             Botao(R.drawable.ed_format_list_bulleted, "Lista", aoTocar = acao { Comandos.lista(it, Lista.MARCADORES) })
-            Botao(R.drawable.ed_format_list_numbered, "Lista numerada", aoTocar = acao { Comandos.lista(it, Lista.NUMERADA) })
-            Botao(R.drawable.ed_checklist, "Checklist", aoTocar = acao { Comandos.lista(it, Lista.TAREFAS) })
-            Botao(R.drawable.ed_keyboard_return, "Linha em branco", aoTocar = acao(Comandos::linhaEmBranco))
-            Botao(R.drawable.ed_novo_cartao, "Novo cartão", aoTocar = acao(Comandos::novoCartao))
-            Botao(R.drawable.ed_fechar_cartao, "Cartão que fecha", aoTocar = acao(Comandos::cartaoQueFecha))
-            Botao(R.drawable.ed_data_array, "Ligar a outra nota") { abrir(Janela.INTERNO) }
-            Botao(R.drawable.ed_link, "Link da internet") { abrir(Janela.LINK) }
-            Botao(R.drawable.ed_ads_click, "Botão") { abrir(Janela.BOTAO) }
-            Box {
-                Botao(R.drawable.ed_contact_mail, "E-mail, telefone e mapa") { contato = true }
-                Menu(contato, { contato = false }) { listOf(Contato.entries.map { c -> ItemDeMenu(c.nome) { abrir(c.janela) } }) }
+            if (partes > 0) {
+                Botao(R.drawable.ed_format_list_numbered, "Lista numerada", aoTocar = acao { Comandos.lista(it, Lista.NUMERADA) })
+                Botao(R.drawable.ed_checklist, "Checklist", aoTocar = acao { Comandos.lista(it, Lista.TAREFAS) })
+                Botao(R.drawable.ed_keyboard_return, "Linha em branco", aoTocar = acao(Comandos::linhaEmBranco))
+                Botao(R.drawable.ed_novo_cartao, "Novo cartão", aoTocar = acao(Comandos::novoCartao))
             }
-            Botao(R.drawable.ed_format_indent_increase, "Aumentar recuo", aoTocar = acao(Comandos::avancar))
-            Botao(R.drawable.ed_format_indent_decrease, "Diminuir recuo", aoTocar = acao(Comandos::recuar))
-            Botao(R.drawable.ed_format_textdirection_l_to_r, "Recuo na primeira linha", aoTocar = acao(Comandos::recuoNaPrimeiraLinha))
-            Botao(R.drawable.ed_arrow_upward, "Mover linha para cima", aoTocar = acao { Comandos.moverLinhas(it, -1) })
-            Botao(R.drawable.ed_arrow_downward, "Mover linha para baixo", aoTocar = acao { Comandos.moverLinhas(it, 1) })
-            Botao(R.drawable.ed_control_point_duplicate, "Duplicar linha", aoTocar = acao(Comandos::duplicarLinhas))
-            Botao(R.drawable.ed_playlist_remove, "Excluir linha", aoTocar = acao(Comandos::excluirLinhas))
-            Botao(R.drawable.ed_format_quote, "Citação", aoTocar = acao { Comandos.lista(it, Lista.CITACAO) })
-            Botao(R.drawable.ed_code, "Código na linha", aoTocar = acao { Comandos.envolver(it, "`") })
-            Botao(R.drawable.ed_data_object, "Bloco de código", aoTocar = acao(Comandos::blocoDeCodigo))
-            Box {
-                Botao(R.drawable.ed_table, "Tabela") {
-                    val s = estado.valor.selection
-                    if (Comandos.emTabela(Edicao(estado.texto, s.min, s.max))) tabela = true else abrir(Janela.TABELA)
+            if (partes > 1) {
+                Botao(R.drawable.ed_fechar_cartao, "Cartão que fecha", aoTocar = acao(Comandos::cartaoQueFecha))
+                Botao(R.drawable.ed_data_array, "Ligar a outra nota") { abrir(Janela.INTERNO) }
+                Botao(R.drawable.ed_link, "Link da internet") { abrir(Janela.LINK) }
+                Botao(R.drawable.ed_ads_click, "Botão") { abrir(Janela.BOTAO) }
+            }
+            if (partes > 2) {
+                Box {
+                    Botao(R.drawable.ed_contact_mail, "E-mail, telefone e mapa") { contato = true }
+                    Menu(contato, { contato = false }) { listOf(Contato.entries.map { c -> ItemDeMenu(c.nome) { abrir(c.janela) } }) }
                 }
-                Menu(tabela, { tabela = false }) {
-                    fun item(nome: String, comando: (Edicao) -> Edicao) = ItemDeMenu(nome) { estado.aplicar(comando) }
-                    listOf(
+                Botao(R.drawable.ed_format_indent_increase, "Aumentar recuo", aoTocar = acao(Comandos::avancar))
+                Botao(R.drawable.ed_format_indent_decrease, "Diminuir recuo", aoTocar = acao(Comandos::recuar))
+                Botao(R.drawable.ed_format_textdirection_l_to_r, "Recuo na primeira linha", aoTocar = acao(Comandos::recuoNaPrimeiraLinha))
+            }
+            if (partes > 3) {
+                Botao(R.drawable.ed_arrow_upward, "Mover linha para cima", aoTocar = acao { Comandos.moverLinhas(it, -1) })
+                Botao(R.drawable.ed_arrow_downward, "Mover linha para baixo", aoTocar = acao { Comandos.moverLinhas(it, 1) })
+                Botao(R.drawable.ed_control_point_duplicate, "Duplicar linha", aoTocar = acao(Comandos::duplicarLinhas))
+                Botao(R.drawable.ed_playlist_remove, "Excluir linha", aoTocar = acao(Comandos::excluirLinhas))
+            }
+            if (partes > 4) {
+                Botao(R.drawable.ed_format_quote, "Citação", aoTocar = acao { Comandos.lista(it, Lista.CITACAO) })
+                Botao(R.drawable.ed_code, "Código na linha", aoTocar = acao { Comandos.envolver(it, "`") })
+                Botao(R.drawable.ed_data_object, "Bloco de código", aoTocar = acao(Comandos::blocoDeCodigo))
+                Box {
+                    Botao(R.drawable.ed_table, "Tabela") {
+                        val s = estado.valor.selection
+                        if (Comandos.emTabela(Edicao(estado.texto, s.min, s.max))) tabela = true else abrir(Janela.TABELA)
+                    }
+                    Menu(tabela, { tabela = false }) {
+                        fun item(nome: String, comando: (Edicao) -> Edicao) = ItemDeMenu(nome) { estado.aplicar(comando) }
                         listOf(
-                            item("Adicionar linha abaixo", Comandos::linhaNaTabela),
-                            item("Adicionar coluna à direita", Comandos::colunaNaTabela),
-                            item("Mudar alinhamento da coluna", Comandos::alinharColuna),
-                        ),
-                        listOf(item("Excluir linha", Comandos::excluirLinhaDaTabela), item("Excluir coluna", Comandos::excluirColunaDaTabela)),
-                    )
+                            listOf(
+                                item("Adicionar linha abaixo", Comandos::linhaNaTabela),
+                                item("Adicionar coluna à direita", Comandos::colunaNaTabela),
+                                item("Mudar alinhamento da coluna", Comandos::alinharColuna),
+                            ),
+                            listOf(item("Excluir linha", Comandos::excluirLinhaDaTabela), item("Excluir coluna", Comandos::excluirColunaDaTabela)),
+                        )
+                    }
                 }
             }
-            Botao(R.drawable.ed_horizontal_rule, "Linha horizontal", aoTocar = acao(Comandos::linhaHorizontal))
-            Box {
-                Botao(R.drawable.ed_emoji_symbols, "Símbolos") { simbolos = true }
-                MenuDeSimbolos(simbolos, { simbolos = false }) { simbolo -> estado.aplicar { Comandos.inserir(it, simbolo) } }
+            if (partes > 5) {
+                Botao(R.drawable.ed_horizontal_rule, "Linha horizontal", aoTocar = acao(Comandos::linhaHorizontal))
+                Box {
+                    Botao(R.drawable.ed_emoji_symbols, "Símbolos") { simbolos = true }
+                    MenuDeSimbolos(simbolos, { simbolos = false }) { simbolo -> estado.aplicar { Comandos.inserir(it, simbolo) } }
+                }
+                Botao(R.drawable.ed_subtitles, "Legenda de foto", aoTocar = acao(Comandos::legenda))
+                Botao(R.drawable.ed_comment, "Comentário oculto", aoTocar = acao(Comandos::comentario))
             }
-            Botao(R.drawable.ed_subtitles, "Legenda de foto", aoTocar = acao(Comandos::legenda))
-            Botao(R.drawable.ed_comment, "Comentário oculto", aoTocar = acao(Comandos::comentario))
-            ComNome("Nota de rodapé") { BotaoTexto(acao(Comandos::notaDeRodape), enabled = habilitado) { Text("Rodapé") } }
-            Botao(R.drawable.ed_calendar_today, "Data de hoje", aoTocar = acao { Comandos.inserir(it, LocalDate.now().porExtenso()) })
-            Botao(R.drawable.ed_toc, "Sumário") { abrir(Janela.SUMARIO) }
+            if (partes > 6) {
+                Botao(R.drawable.ed_superscript, "Nota de rodapé", aoTocar = acao(Comandos::notaDeRodape))
+                Botao(R.drawable.ed_calendar_today, "Data de hoje", aoTocar = acao { Comandos.inserir(it, LocalDate.now().porExtenso()) })
+                Botao(R.drawable.ed_toc, "Sumário") { abrir(Janela.SUMARIO) }
+            }
         }
     }
 }
@@ -440,14 +529,14 @@ private fun BarraDeBusca(estado: EstadoEditor, fechar: () -> Unit) {
     Surface(Modifier.padding(horizontal = MARGEM_DO_CARTAO), MaterialTheme.shapes.extraLarge, MaterialTheme.colorScheme.surfaceContainer) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CampoDeTexto(termo, { termo = it }, "Buscar", Modifier.weight(1f),
-                    apoio = { if (termo.isNotEmpty()) Text(if (atual >= 0) "${atual + 1} de ${achados.size}" else if (achados.size == 1) "1 encontrado" else "${achados.size} encontrados") })
+                CampoDeProcura(termo, { termo = it }, "Buscar na nota", Modifier.weight(1f),
+                    fim = { if (termo.isNotEmpty()) Text(if (atual >= 0) "${atual + 1} de ${achados.size}" else "${achados.size}", Modifier.padding(end = 16.dp)) })
                 BotaoDeBarra(R.drawable.ed_keyboard_arrow_up, "Anterior") { ir(-1) }
                 BotaoDeBarra(R.drawable.ed_keyboard_arrow_down, "Próximo") { ir(1) }
                 BotaoDeBarra(R.drawable.ed_close, "Fechar busca", aoTocar = fechar)
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                CampoDeTexto(troca, { troca = it }, "Substituir por", Modifier.weight(1f))
+                CampoDeProcura(troca, { troca = it }, "Substituir por", Modifier.weight(1f), icone = R.drawable.ed_edit)
                 BotaoTexto({ if (atual >= 0) estado.aplicar { Comandos.inserir(it, troca) } else ir(1) }, enabled = achados.isNotEmpty()) { Text("Trocar") }
                 BotaoTexto({ estado.aplicar { substituirTudo(it, termo, troca) } }, enabled = achados.isNotEmpty()) { Text("Todos") }
             }

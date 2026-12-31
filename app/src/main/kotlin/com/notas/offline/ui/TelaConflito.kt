@@ -2,16 +2,12 @@ package com.notas.offline.ui
 
 import com.notas.offline.editorreader.BarraDoAlto
 import com.notas.offline.editorreader.semBordas
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.ui.input.nestedscroll.nestedScroll
 import android.text.format.Formatter
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +31,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.notas.offline.NotasViewModel
 import com.notas.offline.arquivos.Caminho
+import com.notas.offline.editorreader.PeDeBotoes
 import com.notas.offline.syncreconcile.Bloco
 import com.notas.offline.syncreconcile.Comparacao
 import com.notas.offline.syncreconcile.Comparado
@@ -42,7 +39,6 @@ import com.notas.offline.syncreconcile.Decisao
 import java.time.Instant
 import java.time.ZoneId
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TelaConflito(comparado: Comparado, ocupado: Boolean, modelo: NotasViewModel) {
     val conflito = comparado.conflito
@@ -51,10 +47,9 @@ fun TelaConflito(comparado: Comparado, ocupado: Boolean, modelo: NotasViewModel)
     val blocos = remember(comparado) {
         if (textoA != null && textoB != null) Comparacao.blocos(textoA, textoB) else emptyList()
     }
-    val rolagem = TopAppBarDefaults.pinnedScrollBehavior()
     Surface(Modifier.fillMaxSize()) {
-        Column(Modifier.semBordas().nestedScroll(rolagem.nestedScrollConnection)) {
-            BarraDoAlto("Qual versão vale?", "Voltar", modelo::adiarConflito, conflito.titulo, rolagem)
+        Column(Modifier.semBordas()) {
+            BarraDoAlto("Qual versão vale?", "Voltar", modelo::adiarConflito, conflito.titulo)
             BoxWithConstraints(Modifier.weight(1f)) {
                 val largo = maxWidth >= 840.dp
                 LazyColumn(
@@ -75,21 +70,16 @@ fun TelaConflito(comparado: Comparado, ocupado: Boolean, modelo: NotasViewModel)
                     items(blocos) { BlocoComparado(it, largo) }
                 }
             }
-            Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
-                FlowRow(
-                    Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Botao({ modelo.resolver(Decisao.MANTER_A) }, enabled = !ocupado) { Text("Manter A") }
-                    Botao({ modelo.resolver(Decisao.MANTER_B) }, enabled = !ocupado) { Text("Manter B") }
-                    if (comparado.comparavel) {
-                        BotaoTonal({ modelo.resolver(Decisao.MESCLAR) }, enabled = !ocupado) { Text("Juntar as duas") }
-                    }
-                    if (!conflito.copiaNaMesmaPasta) {
-                        BotaoTonal({ modelo.resolver(Decisao.SEPARAR) }, enabled = !ocupado) { Text("São coisas diferentes") }
-                    }
-                    BotaoTexto(modelo::adiarConflito, enabled = !ocupado) { Text("Deixar para depois") }
+            PeDeBotoes {
+                Botao({ modelo.resolver(Decisao.MANTER_A) }, enabled = !ocupado) { Text("Manter A") }
+                Botao({ modelo.resolver(Decisao.MANTER_B) }, enabled = !ocupado) { Text("Manter B") }
+                if (comparado.comparavel) {
+                    BotaoTonal({ modelo.resolver(Decisao.MESCLAR) }, enabled = !ocupado) { Text("Juntar as duas") }
                 }
+                if (!conflito.copiaNaMesmaPasta) {
+                    BotaoTonal({ modelo.resolver(Decisao.SEPARAR) }, enabled = !ocupado) { Text("São coisas diferentes") }
+                }
+                BotaoTexto(modelo::adiarConflito, enabled = !ocupado) { Text("Deixar para depois") }
             }
         }
     }

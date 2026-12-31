@@ -46,13 +46,8 @@ internal fun PainelDetalhes(estado: EstadoEditor, fechar: () -> Unit) = PainelCo
     val detalhes = estado.detalhes
     val modelo = Modelos.doTipo(detalhes.tipo)
     Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            // Trocar o tipo não apaga os campos já preenchidos: eles voltam se o tipo voltar.
-            Filtro("Nota", modelo == null) { estado.detalhes = detalhes.copy(tipo = null) }
-            Modelos.EMBUTIDOS.forEach { m ->
-                Filtro(m.nome, modelo == m) { estado.detalhes = detalhes.copy(tipo = m.tipo) }
-            }
-        }
+        // Trocar o tipo não apaga os campos já preenchidos: eles voltam se o tipo voltar.
+        Escolha(listOf<Pair<String?, String>>(null to "Nota") + Modelos.EMBUTIDOS.map { it.tipo to it.nome }, modelo?.tipo, Modifier.fillMaxWidth(), preencher = true) { estado.detalhes = detalhes.copy(tipo = it) }
         var tags by rememberSaveable { mutableStateOf(detalhes.tags.joinToString(", ")) }
         CampoDeTexto(
             tags,
