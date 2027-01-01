@@ -145,6 +145,8 @@ atualizam para a 1.0.0. O pacote do código tem o mesmo nome desde a 1.0.1.
 * **Caixas de texto** têm uma cor só delas, `caixaDeTexto` (o papel `surfaceDim`), diferente da janela, da tela e do cartão em todos os esquemas. Um teste mede todas as cores do app e das notas.
 * **Modelos próprios** (seção 6): Ajustes, Gerenciar modelos, renomeia e exclui os de `_sistema/templates/`. Renomear muda só o `nome` do cabeçalho.
 * **Filtro padrão**: a aba Notas começa em "Fora da caixa de entrada" (`FORA_DA_ENTRADA`), e a busca segue o filtro. "Tudo" inclui a Entrada.
+* **Filtro da Entrada**: Tudo, Notas, Receitas, Manuais e Enxoval (`FiltroDaEntrada`). Começa em Tudo a cada abertura do app. "Notas" são as que não vieram
+  de um modelo do app, mesmo que venham de um modelo próprio. A seleção segue o filtro, e o número na aba conta a caixa inteira.
 * **Traço dos ícones**: 2 dp no tamanho de 24 dp, e 1,5 dp nos de 18 dp. A exceção é o Negrito, com 3,6 dp. Do Material Symbols, use a versão de 24 px.
 * **Cor dos ícones**: a do título da nota, ou da tela (`onSurface` ou `onBackground`), nunca a de destaque. Um botão ligado se mostra pelo fundo.
 * **Vão entre ícones**: em uma barra, use `BotaoDeBarra` ou `AlternarDeBarra`, que medem o desenho e deixam 24 dp visíveis (`VAO_ENTRE_ICONES`) entre um

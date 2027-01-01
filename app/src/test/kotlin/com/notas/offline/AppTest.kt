@@ -15,6 +15,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.doubleClick
 import android.Manifest
 import android.content.Context
@@ -141,7 +144,9 @@ class AppTest {
 
     private fun modelo(atividade: PrincipalActivity) = ViewModelProvider(atividade)[NotasViewModel::class.java]
     private fun campo(i: Int) = tela.onAllNodes(hasSetTextAction())[i]
-    private fun aba(nome: String) = tela.onNode(hasText(nome) and isSelectable()).performClick()
+    /** Um filtro pode ter o mesmo nome de uma aba. */
+    private fun naBarra(nome: String) = hasText(nome) and isSelectable() and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Tab)
+    private fun aba(nome: String) = tela.onNode(naBarra(nome)).performClick()
     /** Espera a tela chegar: no Mural, o texto da nota já aparece no cartão, antes de ela abrir. */
     private fun tocar(descricao: String) {
         tela.waitUntil(10_000) { tela.onAllNodes(hasContentDescription(descricao)).fetchSemanticsNodes().isNotEmpty() }
@@ -2504,7 +2509,7 @@ class AppTest {
         }
         ActivityScenario.launch(PrincipalActivity::class.java).use {
             esperar("Buscar nas notas")
-            tela.onNode(hasText("Notas") and isSelectable()).assertIsSelected()
+            tela.onNode(naBarra("Notas")).assertIsSelected()
         }
     }
 
@@ -2569,6 +2574,43 @@ class AppTest {
     /** Um ponto da borda da tela, onde só há o fundo. */
     private fun fundoDaTela() = tela.onAllNodes(isRoot())[0].captureToImage().asAndroidBitmap().getPixel(4, 900)
 
+    @Test fun `entrada se filtra por tipo, e a selecao segue o filtro`() {
+        File(pastaDasNotas, "caixa-de-entrada").mkdir()
+        fun nota(nome: String, titulo: String, tipo: String?) =
+            File(pastaDasNotas, "caixa-de-entrada/$nome.md").writeText("---\nid: itm_$nome\n${tipo?.let { "tipo: $it\n" }.orEmpty()}---\n# $titulo\nTexto")
+        nota("ideia", "Ideia solta", null)
+        nota("viagem", "Roteiro", "viagem") // de um modelo da pessoa
+        nota("bolo", "Bolo de fubá", "receita")
+        nota("casa", "Casa nova", "enxoval")
+        val todas = setOf("Ideia solta", "Roteiro", "Bolo de fubá", "Casa nova")
+        fun filtro(nome: String) = tela.onNode(hasText(nome) and isSelectable() and !naBarra(nome))
+        fun mostra(vararg titulos: String) = tela.waitUntil(10_000) {
+            todas.filter { tela.onAllNodes(hasText(it)).fetchSemanticsNodes().isNotEmpty() }.toSet() == titulos.toSet()
+        }
+        abrirApp(nasNotas = false).use { cenario ->
+            mostra(*todas.toTypedArray())
+            filtro("Tudo").assertIsSelected()
+            foto("220-entrada-tudo")
+            filtro("Notas").performClick()
+            mostra("Ideia solta", "Roteiro")
+            cenario.onActivity { modelo(it).marcarTudo() }
+            filtro("Receitas").performScrollTo().performClick()
+            mostra("Bolo de fubá")
+            cenario.onActivity { assertEquals(emptySet<Any>(), modelo(it).estado.value.selecao) }
+            foto("221-entrada-receitas")
+            filtro("Manuais").performScrollTo().performClick()
+            esperar("Nenhum manual na caixa de entrada.")
+            filtro("Enxoval").performScrollTo().performClick()
+            mostra("Casa nova")
+            aba("Notas")
+            esperar("Fora da caixa de entrada")
+            aba("Entrada")
+            mostra("Casa nova")
+            filtro("Tudo").performScrollTo().performClick()
+            mostra(*todas.toTypedArray())
+        }
+    }
+
     @Test fun `aba Notas leva o nome do app e comeca fora da entrada`() {
         File(pastaDasNotas, "notas").mkdir()
         File(pastaDasNotas, "caixa-de-entrada").mkdir()
@@ -2597,7 +2639,7 @@ class AppTest {
                 cenario.onActivity { Ajustes.mudarNome(it, nome) }
                 tela.waitForIdle()
                 assertTrue(nome.nome, tela.onAllNodes(hasText(nome.nome)).fetchSemanticsNodes().isNotEmpty())
-                tela.onNode(hasText("Notas") and isSelectable()).assertIsSelected()
+                tela.onNode(naBarra("Notas")).assertIsSelected()
                 if (nome == NomeDoApp.WIKIPOBRE) foto("151-nome-comprido")
             }
         }

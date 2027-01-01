@@ -65,6 +65,7 @@ import androidx.compose.ui.unit.dp
 import com.notas.offline.Aparencia
 import com.notas.offline.CorDaNota
 import com.notas.offline.EstadoNotas
+import com.notas.offline.FiltroDaEntrada
 import com.notas.offline.Miniaturas
 import com.notas.offline.Ordem
 import com.notas.offline.R
@@ -105,7 +106,7 @@ fun GradeDeNotas(naEntrada: Boolean, estado: EstadoNotas, modelo: NotasViewModel
     val emLista = visual == Visualizacao.LISTA
     val grade = rememberLazyStaggeredGridState()
     // Quem está no alto da lista continua nele quando ela muda de ordem ou ganha uma nota.
-    val ordem = if (naEntrada) estado.entrada.map { it.caminho } else estado.achados.map { it.documento.caminho }
+    val ordem = if (naEntrada) modelo.entradaFiltrada(estado).map { it.caminho } else estado.achados.map { it.documento.caminho }
     val ordemVista = remember { arrayOf(ordem) }
     SideEffect {
         if (ordemVista[0] != ordem) {
@@ -149,9 +150,15 @@ private fun LazyStaggeredGridScope.itensDaBusca(estado: EstadoNotas, modelo: Not
 
 /** O que ainda espera ser organizado. */
 private fun LazyStaggeredGridScope.itensDaEntrada(estado: EstadoNotas, modelo: NotasViewModel, visual: Visualizacao) {
-    val documentos = estado.entrada
+    val documentos = modelo.entradaFiltrada(estado)
+    // Sem nada na caixa de entrada, não há o que filtrar.
+    if (estado.entrada.isNotEmpty()) item(key = "filtro", span = StaggeredGridItemSpan.FullLine) {
+        Row(Modifier.animateItem().horizontalScroll(rememberScrollState()), Arrangement.spacedBy(8.dp)) {
+            FiltroDaEntrada.entries.forEach { Filtro(it.nome, modelo.filtroDaEntrada == it) { modelo.filtrarEntrada(it) } }
+        }
+    }
     if (documentos.isEmpty() && !estado.lendo) item(span = StaggeredGridItemSpan.FullLine) {
-        Texto("Nada para organizar. O que você criar ou compartilhar com o app chega aqui.")
+        Texto((if (estado.entrada.isEmpty()) FiltroDaEntrada.TUDO else modelo.filtroDaEntrada).vazio)
     }
     itemsIndexed(documentos, key = { _, it -> it.caminho.texto }) { i, documento ->
         Nota(visual, Achado(documento, null), i, documentos.size, estado, modelo, Modifier.animateItem(), chegada(documento))

@@ -2,6 +2,8 @@ package com.notas.offline
 
 import androidx.annotation.DrawableRes
 import com.notas.offline.indexgraph.Achado
+import com.notas.offline.indexgraph.Documento
+import com.notas.offline.indexgraph.Modelo
 import com.notas.offline.indexgraph.Modelos
 import java.text.Collator
 import java.util.Locale
@@ -14,6 +16,17 @@ enum class Ordem(val nome: String) {
     ANTIGAS("Alteradas há mais tempo primeiro"),
     NOME("Nome, de A a Z"),
     TIPO("Tipo: receitas, manuais e outras"),
+}
+
+/** O que a Entrada mostra. Notas são as que não vieram de um modelo do app. */
+enum class FiltroDaEntrada(val nome: String, val vazio: String, private val modelo: Modelo? = null) {
+    TUDO("Tudo", "Nada para organizar. O que você criar ou compartilhar com o app chega aqui."),
+    NOTAS("Notas", "Nenhuma nota comum na caixa de entrada."),
+    RECEITAS("Receitas", "Nenhuma receita na caixa de entrada.", Modelos.RECEITA),
+    MANUAIS("Manuais", "Nenhum manual na caixa de entrada.", Modelos.MANUAL),
+    ENXOVAL("Enxoval", "Nenhum enxoval na caixa de entrada.", Modelos.ENXOVAL);
+
+    fun mostra(documento: Documento) = this == TUDO || Modelos.doTipo(documento.tipo) == modelo
 }
 
 /** Como as notas aparecem na Entrada e na aba Notas. Cada aba guarda a própria escolha. */

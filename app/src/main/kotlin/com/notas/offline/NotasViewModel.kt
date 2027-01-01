@@ -262,6 +262,9 @@ class NotasViewModel(app: Application) : AndroidViewModel(app) {
     var busca by mutableStateOf("")
     var chip by mutableStateOf(FORA_DA_ENTRADA)
     var focarBusca by mutableStateOf(false)
+    /** Continua valendo depois de abrir uma nota, e volta a Tudo quando o app recomeça. */
+    var filtroDaEntrada by mutableStateOf(FiltroDaEntrada.TUDO)
+        private set
     private val preferencias = app.getSharedPreferences("lista", android.content.Context.MODE_PRIVATE)
     var ordem by mutableStateOf(Ordem.entries.firstOrNull { it.name == preferencias.getString("ordem", null) } ?: Ordem.RECENTES)
         private set
@@ -541,8 +544,16 @@ class NotasViewModel(app: Application) : AndroidViewModel(app) {
         desmarcarTudo()
     }
 
-    /** Documentos da lista em que se pode marcar: a caixa de entrada ou o resultado da busca. */
-    fun aVista(estado: EstadoNotas): List<Documento> = if (naEntrada) estado.entrada else estado.achados.map { it.documento }
+    /** Só continua marcado o que o filtro novo ainda mostra, para nada ser movido sem a pessoa ver. */
+    fun filtrarEntrada(filtro: FiltroDaEntrada) {
+        filtroDaEntrada = filtro
+        _estado.update { e -> e.copy(selecao = e.selecao intersect aVista(e).map { it.caminho }.toSet()) }
+    }
+
+    fun entradaFiltrada(estado: EstadoNotas): List<Documento> = estado.entrada.filter(filtroDaEntrada::mostra)
+
+    /** Documentos da lista em que se pode marcar: a caixa de entrada, com o filtro dela, ou o resultado da busca. */
+    fun aVista(estado: EstadoNotas): List<Documento> = if (naEntrada) entradaFiltrada(estado) else estado.achados.map { it.documento }
 
     fun marcar(caminho: Caminho) = _estado.update { it.copy(selecao = if (caminho in it.selecao) it.selecao - caminho else it.selecao + caminho) }
     fun marcarTudo() = _estado.update { e -> e.copy(selecao = aVista(e).map { it.caminho }.toSet()) }
