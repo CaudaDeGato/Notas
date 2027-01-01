@@ -1721,7 +1721,8 @@ class AppTest {
             tocar("Mais opções")
             foto("50-menu-da-nota")
             tela.onNodeWithText("Tirar da caixa de entrada").performClick()
-            esperar("saiu da caixa de entrada")
+            // O aviso some sozinho, e em uma máquina lenta pode sumir antes de ser visto. O lugar novo da nota fica.
+            tela.waitUntil(10_000) { var onde = ""; cenario.onActivity { onde = modelo(it).estado.value.aberta?.caminho?.texto.orEmpty() }; onde.startsWith("itens/serra") }
             assertTrue(File(pastaDasNotas, "itens/serra/guia.pdf").exists())
             tocar("Mais opções")
             tela.onNodeWithText("Tirar da caixa de entrada").assertDoesNotExist()
