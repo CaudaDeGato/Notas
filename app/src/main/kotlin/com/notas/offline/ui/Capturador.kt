@@ -12,6 +12,7 @@ import android.provider.OpenableColumns
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -29,9 +30,9 @@ import java.io.IOException
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-class Capturador(val foto: () -> Unit, val fotosSeguidas: () -> Unit, val digitalizar: () -> Unit, val arquivos: () -> Unit, val colar: () -> Unit)
+class Capturador(val foto: () -> Unit, val fotosSeguidas: () -> Unit, val digitalizar: () -> Unit, val midia: () -> Unit, val arquivos: () -> Unit, val colar: () -> Unit)
 
-/** Liga a câmera, o scanner e o seletor de arquivos do Android ao app. */
+/** Liga a câmera, o scanner e os seletores de mídia e de arquivos do Android ao app. */
 @Composable
 fun rememberCapturador(aoReceber: (titulo: String, List<Entrada>) -> Unit, avisar: (String) -> Unit): Capturador {
     val contexto = LocalContext.current
@@ -78,6 +79,18 @@ fun rememberCapturador(aoReceber: (titulo: String, List<Entrada>) -> Unit, avisa
             aoReceber(entradas.first().nome.substringBeforeLast('.').ifBlank { "Arquivo" }, entradas)
         }
     }
+    val galeria = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+        if (uris.isNotEmpty()) {
+            val videos = uris.count { uri -> try { resolver.getType(uri) } catch (_: RuntimeException) { null }?.startsWith("video/") == true }
+            // O nome que o seletor dá costuma ser só um número; o título leva a data, como nas fotos da câmera.
+            val nome = when {
+                videos == 0 -> if (uris.size == 1) "Imagem" else "Imagens"
+                videos == uris.size -> if (uris.size == 1) "Vídeo" else "Vídeos"
+                else -> "Imagens e vídeos"
+            }
+            aoReceber("$nome de ${agora("dd/MM/yyyy HH:mm")}", uris.map { entradaDe(resolver, it) })
+        }
+    }
 
     pedirFoto = {
         val arquivo = novoArquivo(contexto, "foto", "jpg")
@@ -102,6 +115,7 @@ fun rememberCapturador(aoReceber: (titulo: String, List<Entrada>) -> Unit, avisa
                 .addOnSuccessListener { scanner.launch(IntentSenderRequest.Builder(it).build()) }
                 .addOnFailureListener { avisar("O scanner do Google não está disponível agora. Use a opção Tirar foto.") }
         },
+        midia = { galeria.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)) },
         arquivos = { seletor.launch(arrayOf("*/*")) },
         colar = {
             val copiado = contexto.getSystemService(ClipboardManager::class.java).primaryClip

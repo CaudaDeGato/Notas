@@ -18,7 +18,7 @@ class ProvedorFalso : DocumentsProvider() {
         cursor(projection).also { linha(it, arquivo(documentId)) }
 
     override fun queryChildDocuments(parentDocumentId: String, projection: Array<out String>?, sortOrder: String?): Cursor =
-        cursor(projection).also { c -> arquivo(parentDocumentId).listFiles().orEmpty().forEach { linha(c, it) } }
+        cursor(projection).also { c -> aoListar(parentDocumentId); arquivo(parentDocumentId).listFiles().orEmpty().forEach { linha(c, it) } }
 
     override fun openDocument(documentId: String, mode: String, signal: CancellationSignal?): ParcelFileDescriptor =
         ParcelFileDescriptor.open(arquivo(documentId), ParcelFileDescriptor.parseMode(mode))
@@ -74,5 +74,9 @@ class ProvedorFalso : DocumentsProvider() {
         })
     }
 
-    companion object { lateinit var raiz: File }
+    companion object {
+        lateinit var raiz: File
+        /** Chamado, fora da thread principal, a cada pasta listada. */
+        @Volatile var aoListar: (String) -> Unit = {}
+    }
 }

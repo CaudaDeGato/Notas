@@ -190,12 +190,12 @@ class Itens(
         val base = limpo.substringBeforeLast('.')
         val extensao = limpo.substringAfterLast('.', "").let { if (it.isEmpty()) "" else ".$it" }
         val destino = generateSequence(1) { it + 1 }.map { pasta / if (it == 1) limpo else "$base--$it$extensao" }.first { ops.info(it) == null }
-        escrita.gravar(destino, Precondicao.NaoExiste) { saida -> entrada.abrir().use { it.copyTo(saida) } }
-        anexo(destino)
+        // A gravação já releu a cópia e conferiu este resumo.
+        anexo(destino, escrita.gravar(destino, Precondicao.NaoExiste) { saida -> entrada.abrir().use { it.copyTo(saida) } })
     }
 
-    private fun anexo(caminho: Caminho) =
-        Anexo(IdEstavel.novoAnexo(relogio.millis()), caminho.nome, ops.sha256(caminho), ops.info(caminho)?.tamanho, if (ehImagem(caminho.nome)) medir(caminho) else null)
+    private fun anexo(caminho: Caminho, sha256: String = ops.sha256(caminho)) =
+        Anexo(IdEstavel.novoAnexo(relogio.millis()), caminho.nome, sha256, ops.info(caminho)?.tamanho, if (ehImagem(caminho.nome)) medir(caminho) else null)
 
     private fun novaPasta(area: Caminho, nomes: Sequence<String>): Caminho =
         nomes.map { area / it }.first { ops.info(it) == null }.also(ops::criarPasta)

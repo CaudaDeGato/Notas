@@ -122,6 +122,7 @@ class AppTest {
         (androidx.core.content.FileProvider::class.java.getDeclaredField("sCache").apply { isAccessible = true }.get(null) as MutableMap<*, *>).clear()
         pastaDasNotas.mkdir()
         ProvedorFalso.raiz = tmp.root
+        ProvedorFalso.aoListar = {}
         Robolectric.buildContentProvider(ProvedorFalso::class.java).create(ProviderInfo().apply {
             authority = AUTORIDADE
             exported = true
@@ -1648,6 +1649,111 @@ class AppTest {
             esperar("Nota inteira")
             tela.onNodeWithText("Nota inteira").performClick()
             esperar("\n\n[[itm_forno1|Forno]]\n\n")
+        }
+    }
+
+    /** O Android avisa que o app voltou antes de entregar a foto escolhida. */
+    @Test fun `foto escolhida passa na frente da leitura da pasta`() {
+        for (i in 1..30) File(pastaDasNotas, "itens/n$i").apply { mkdirs() }.let { pasta ->
+            File(pasta, "nota.md").writeText("Texto $i")
+            File(pasta, "meta.json").writeText("""{"id":"itm_n$i","titulo":"Nota $i","ultimo_nome_conhecido":"n$i","criado_em":"2026-12-30T10:00:00-03:00","atualizado_em":"2026-12-30T10:00:00-03:00"}""")
+        }
+        val png = File(tmp.root, "x.png").also { imagem(it, 400, 300, 0xFFC8A078.toInt()) }
+        abrirApp(nasNotas = false).use { cenario ->
+            fun estado(): EstadoNotas { var e: EstadoNotas? = null; cenario.onActivity { e = modelo(it).estado.value }; return e!! }
+            tela.waitUntil(20_000) { estado().run { !lendo && extraindo == 0 && catalogo.documentos.size == 30 } }
+            val lidas = java.util.concurrent.CopyOnWriteArrayList<String>()
+            // A fila do texto das fotos também passa pelas pastas, depois da leitura.
+            ProvedorFalso.aoListar = { lidas += it }
+            do { val havia = lidas.size; Thread.sleep(1_000); estado() } while (lidas.size != havia)
+            lidas.clear()
+            val comecou = java.util.concurrent.CountDownLatch(1)
+            val podeSeguir = java.util.concurrent.CountDownLatch(1)
+            ProvedorFalso.aoListar = { pasta ->
+                lidas += pasta
+                // A leitura para aqui até a foto ser entregue.
+                if (pasta.endsWith("itens/n1")) { comecou.countDown(); podeSeguir.await(10, java.util.concurrent.TimeUnit.SECONDS) }
+            }
+            cenario.onActivity { modelo(it).atualizar() }
+            assertTrue(comecou.await(10, java.util.concurrent.TimeUnit.SECONDS))
+            var antes = -1
+            cenario.onActivity { modelo(it).receber("Foto nova", listOf(Entrada("nova.png") { antes = lidas.count { p -> "itens/n" in p }; png.inputStream() })) }
+            podeSeguir.countDown()
+            tela.waitUntil(20_000) { estado().aberta?.editor != null }
+            assertEquals(1, antes)
+            // A leitura interrompida recomeça e termina, com a nota nova e cada pasta listada uma vez.
+            lidas.clear()
+            cenario.onActivity { modelo(it).atualizar() }
+            tela.waitUntil(20_000) { estado().run { !lendo && extraindo == 0 && catalogo.documentos.size == 31 } }
+            val item = estado().aberta!!.anexos.single()
+            assertEquals(400 to 300, item.medidas)
+            ProvedorFalso.aoListar = {}
+        }
+    }
+
+    @Test fun `foto trocada por fora aparece nova na nota`() {
+        val foto = File(pastaDasNotas, "itens/bolo/foto.png").apply { parentFile!!.mkdirs() }
+        File(pastaDasNotas, "itens/bolo/nota.md").writeText("![f](foto.png)")
+        File(pastaDasNotas, "itens/bolo/meta.json").writeText("""{"id":"itm_bolo1","titulo":"Bolo","ultimo_nome_conhecido":"bolo","criado_em":"2026-12-30T10:00:00-03:00","atualizado_em":"2026-12-30T10:00:00-03:00"}""")
+        // Grande o bastante para ir ao cache do app.
+        fun gravar(semente: Int, data: Long) {
+            val sorte = java.util.Random(semente.toLong())
+            val b = android.graphics.Bitmap.createBitmap(IntArray(700 * 700) { sorte.nextInt() or 0xFF000000.toInt() }, 700, 700, android.graphics.Bitmap.Config.ARGB_8888)
+            b.setHasAlpha(false)
+            foto.outputStream().use { b.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+            foto.setLastModified(data)
+        }
+        gravar(1, 1_700_000_000_000)
+        abrirApp(nasNotas = false).use { cenario ->
+            lateinit var m: NotasViewModel
+            cenario.onActivity { m = modelo(it) }
+            /** Passar pela atividade faz andar o que espera na thread principal. */
+            fun ate(condicao: () -> Boolean) = tela.waitUntil(20_000) { var sim = false; cenario.onActivity { sim = condicao() }; sim }
+            fun pronto() = ate { m.estado.value.run { !lendo && extraindo == 0 && catalogo.documentos.isNotEmpty() } }
+            pronto()
+            cenario.onActivity { m.abrir(m.estado.value.catalogo.documentos.single()) }
+            ate { m.estado.value.aberta != null && m.imagemPronta("foto.png") != null }
+            val primeira = m.imagemPronta("foto.png")
+            val guardadas = File(contexto.cacheDir, "fotos-da-nota")
+            ate { guardadas.listFiles().orEmpty().any { !it.name.startsWith("parcial") } }
+            // Uma releitura sem mudança mantém a foto na memória.
+            cenario.onActivity { m.atualizar() }
+            pronto()
+            tela.waitForIdle()
+            assertTrue(primeira === m.imagemPronta("foto.png"))
+            gravar(2, 1_700_000_100_000)
+            cenario.onActivity { m.atualizar() }
+            ate { m.imagemPronta("foto.png") !== primeira }
+            pronto()
+            val nova = kotlinx.coroutines.runBlocking { m.imagem("foto.png") }!!
+            assertEquals(java.util.Random(2).nextInt() or 0xFF000000.toInt(), nova.asAndroidBitmap().getPixel(0, 0))
+        }
+    }
+
+    @Test fun `midia e arquivo tem seletores separados`() {
+        val app = org.robolectric.Shadows.shadowOf(contexto as android.app.Application)
+        val png = File(tmp.root, "1000012345.png").also { imagem(it, 400, 300, 0xFFC8A078.toInt()) }
+        abrirApp(nasNotas = false).use { cenario ->
+            fun pedido(opcao: String): org.robolectric.shadows.ShadowActivity.IntentForResult {
+                tocar("Adicionar")
+                esperar(opcao)
+                fotoDeCima("220-adicionar")
+                tela.onNodeWithText(opcao, substring = true).performScrollTo().performClick()
+                tela.waitUntil(10_000) { app.peekNextStartedActivityForResult() != null }
+                return app.nextStartedActivityForResult
+            }
+            val arquivo = pedido("Escolher arquivo")
+            assertEquals(Intent.ACTION_OPEN_DOCUMENT to "*/*", arquivo.intent.action to arquivo.intent.type)
+            cenario.onActivity { org.robolectric.Shadows.shadowOf(it).receiveResult(arquivo.intent, android.app.Activity.RESULT_CANCELED, null) }
+            val midia = pedido("Escolher mídia")
+            val tipos = midia.intent.getStringArrayExtra(Intent.EXTRA_MIME_TYPES)?.toList() ?: listOf(midia.intent.type)
+            assertTrue("$midia", midia.intent.action == android.provider.MediaStore.ACTION_PICK_IMAGES || tipos == listOf("image/*", "video/*"))
+            val escolhida = DocumentsContract.buildDocumentUri(AUTORIDADE, "primary:${png.name}")
+            cenario.onActivity { org.robolectric.Shadows.shadowOf(it).receiveResult(midia.intent, android.app.Activity.RESULT_OK, Intent().setData(escolhida)) }
+            var titulo: String? = null
+            tela.waitUntil(20_000) { cenario.onActivity { titulo = modelo(it).estado.value.aberta?.titulo }; titulo != null }
+            assertTrue(titulo, titulo!!.startsWith("Imagem de "))
+            assertTrue(pastaDasNotas.walk().any { it.name == png.name && it.readBytes().contentEquals(png.readBytes()) })
         }
     }
 

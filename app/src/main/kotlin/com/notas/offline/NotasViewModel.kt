@@ -4,6 +4,8 @@ import com.notas.offline.indexgraph.comCabecalho
 import android.os.ParcelFileDescriptor
 import android.content.ClipboardManager
 import android.content.ClipData
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.runBlocking
 import java.io.InputStream
 import com.notas.offline.backup.Conferencia
@@ -30,8 +32,10 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.notas.offline.arquivos.Caminho
+import com.notas.offline.arquivos.EntradaArquivo
 import com.notas.offline.arquivos.EscritaAtomica
 import com.notas.offline.arquivos.Estrutura
+import com.notas.offline.arquivos.Fotografia
 import com.notas.offline.arquivos.MudouForaDoApp
 import com.notas.offline.arquivos.Precondicao
 import com.notas.offline.arquivos.ResultadoRecuperacao
@@ -250,10 +254,13 @@ class NotasViewModel(app: Application) : AndroidViewModel(app) {
     private val conferidas = java.util.concurrent.ConcurrentHashMap<Caminho, Long>()
     private val semExtracao = java.util.concurrent.ConcurrentHashMap.newKeySet<Caminho>()
     private val miniaturas = Miniaturas(app)
-    /** Fotos da nota já lidas, para não piscarem quando ela volta a aparecer. Relidas quando os arquivos podem ter mudado. */
-    private val fotos = object : android.util.LruCache<Caminho, ImageBitmap>(96 * 1024 * 1024) {
-        override fun sizeOf(key: Caminho, value: ImageBitmap) = value.asAndroidBitmap().allocationByteCount
+    /** Fotos da nota já lidas, para não piscarem quando ela volta a aparecer. Cada leitura da pasta tira as que mudaram. */
+    private val fotos = object : android.util.LruCache<Caminho, FotoLida>(96 * 1024 * 1024) {
+        override fun sizeOf(key: Caminho, value: FotoLida) = value.imagem.asAndroidBitmap().allocationByteCount
     }
+    private val fotosReduzidas = FotosReduzidas(app)
+    /** [versao] muda quando o arquivo muda; nula se o armazenamento não diz a data. */
+    private class FotoLida(val versao: String?, val imagem: ImageBitmap)
     private val poucasPorVez = Semaphore(2)
     private var acesso: Acesso? = null
     private var leitura: Job? = null
@@ -314,6 +321,7 @@ class NotasViewModel(app: Application) : AndroidViewModel(app) {
             )
         }
         if (mudou) {
+            fotos.evictAll()
             conferidas.clear()
             semExtracao.clear()
         }
@@ -324,18 +332,21 @@ class NotasViewModel(app: Application) : AndroidViewModel(app) {
     /** Relê tudo do disco. A tela chama ao voltar para o app, pois os arquivos podem ter mudado por fora. */
     fun atualizar() {
         val acesso = acesso ?: return
-        // Uma leitura que ainda espera a vez daria o mesmo resultado que esta.
+        // Uma leitura que ainda não terminou daria o mesmo resultado que esta.
         leitura?.cancel()
-        fotos.evictAll()
-        leitura = noDisco(aoTerminar = { it.copy(lendo = false) }) {
+        leitura = noDisco(aoTerminar = { it.copy(lendo = false) }, esperarAVez = Disco::cedendoAVez) {
+            val contexto = currentCoroutineContext()
+            // Abrir uma nota ou receber uma foto não espera a pasta inteira ser lida.
+            val foto = Fotografia(acesso.ops) { contexto.ensureActive(); Disco.cederAVez() }
             _estado.update { it.copy(lendo = true) }
             Estrutura.garantir(acesso.ops)
-            val duvidosas = recuperarGravacoes(acesso)
-            corrigirItensSemArquivos(acesso)
-            val lido = LeitorDasNotas(acesso.ops).ler()
+            val duvidosas = recuperarGravacoes(acesso, foto)
+            if (corrigirItensSemArquivos(acesso)) foto.esquecer()
+            val lido = LeitorDasNotas(foto).ler()
+            fotos.snapshot().forEach { (caminho, lida) -> if (lida.versao == null || lida.versao != foto.info(caminho)?.let(::versaoDe)) fotos.remove(caminho) }
             val catalogo = lido.copy(problemas = duvidosas + lido.problemas)
             _estado.update { it.copy(catalogo = catalogo) }
-            val pendencias = acesso.reconciliador.varrer(catalogo)
+            val pendencias = Reconciliador(foto, acesso.escrita).varrer(catalogo)
             val modelos = lerModelos(acesso)
             val buscas = acesso.buscas.ler()
             val fixadas = acesso.fixadas.ler().toSet()
@@ -380,7 +391,7 @@ class NotasViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun lerLixeira(): List<Documento> {
         val acesso = acesso ?: return emptyList()
         return try {
-            withContext(Dispatchers.IO) { umaPorVez.withLock { LeitorDasNotas(acesso.ops).lerLixeira() } }
+            withContext(Dispatchers.IO) { Disco.naFrente { LeitorDasNotas(acesso.ops).lerLixeira() } }
         } catch (_: IOException) {
             emptyList()
         }
@@ -813,11 +824,22 @@ class NotasViewModel(app: Application) : AndroidViewModel(app) {
     /** Imagem com caminho relativo à nota aberta, reduzida para caber na memória. */
     suspend fun imagem(endereco: String): ImageBitmap? {
         val caminho = caminhoRelativo(endereco) ?: return null
-        return lendo { LeitorDeImagem.bitmap(it.ops.lerBytes(caminho), 2048).asImageBitmap() }?.also { fotos.put(caminho, it) }
+        return lendo { acesso ->
+            val info = acesso.ops.info(caminho) ?: return@lendo null
+            val versao = versaoDe(info)
+            fotos[caminho]?.takeIf { versao != null && it.versao == versao }?.let { return@lendo it.imagem }
+            val chave = versao?.takeIf { info.tamanho >= FotosReduzidas.MINIMO }?.let { "${acesso.pasta}/$caminho?$it" }
+            val lida = chave?.let(fotosReduzidas::ler) ?: LeitorDeImagem.bitmap(acesso.ops.lerBytes(caminho), 2048).also { nova ->
+                if (chave != null) viewModelScope.launch(Dispatchers.IO) { fotosReduzidas.guardar(chave, nova) }
+            }
+            lida.asImageBitmap().also { fotos.put(caminho, FotoLida(versao, it)) }
+        }
     }
 
+    private fun versaoDe(arquivo: EntradaArquivo): String? = if (arquivo.modificadoEmMs > 0) "${arquivo.modificadoEmMs}-${arquivo.tamanho}" else null
+
     /** A mesma imagem, só se já estiver na memória. */
-    fun imagemPronta(endereco: String): ImageBitmap? = caminhoRelativo(endereco)?.let { fotos[it] }
+    fun imagemPronta(endereco: String): ImageBitmap? = caminhoRelativo(endereco)?.let { fotos[it]?.imagem }
 
     private fun resolver(base: Caminho, relativo: String): Caminho? {
         val partes = base.partes.toMutableList()
@@ -1469,7 +1491,7 @@ class NotasViewModel(app: Application) : AndroidViewModel(app) {
         val acesso = acesso ?: return null
         val destino = _estado.value.catalogo.documentos.firstOrNull { it.caminho.texto == caminho } ?: return null
         return try {
-            val id = withContext(Dispatchers.IO) { umaPorVez.withLock { acesso.reconciliador.garantirId(destino) } }
+            val id = withContext(Dispatchers.IO) { Disco.naFrente { acesso.reconciliador.garantirId(destino) } }
             if (destino.id == null) atualizar()
             LinkInterno(id, destino.titulo, secao?.let(Recorte::Secao)).paraTexto()
         } catch (erro: IOException) {
@@ -1651,30 +1673,35 @@ class NotasViewModel(app: Application) : AndroidViewModel(app) {
 
     fun mensagemVista() = _estado.update { it.copy(mensagem = null, desfazer = null) }
 
-    /** Uma vez por pasta das notas, em silêncio. O que não terminar é tentado de novo na leitura seguinte. */
-    private fun corrigirItensSemArquivos(acesso: Acesso) {
+    /** Uma vez por pasta das notas, em silêncio. O que não terminar é tentado de novo na leitura seguinte. Diz se pode ter mudado algo. */
+    private fun corrigirItensSemArquivos(acesso: Acesso): Boolean {
         val correcoes = getApplication<Application>().getSharedPreferences("correcoes", android.content.Context.MODE_PRIVATE)
         val chave = "itens-sem-arquivos ${acesso.pasta}"
-        if (correcoes.getBoolean(chave, false)) return
+        if (correcoes.getBoolean(chave, false)) return false
         // Um rascunho aponta para o caminho da nota; movê-la agora o faria virar outra nota.
         val rascunho = rascunhos.ler()?.takeIf { it.pasta == acesso.pasta }?.caminho
         if (acesso.itensSemArquivos.corrigir(setOfNotNull(_estado.value.aberta?.caminho, rascunho))) correcoes.edit().putBoolean(chave, true).apply()
+        return true
     }
 
-    private fun recuperarGravacoes(acesso: Acesso): List<Problema> {
+    private fun recuperarGravacoes(acesso: Acesso, foto: Fotografia): List<Problema> {
         fun pastasDe(raiz: Caminho): List<Caminho> =
-            listOf(raiz) + acesso.ops.listar(raiz).filter { it.ehPasta }.flatMap { pastasDe(it.caminho) }
+            listOf(raiz) + foto.listar(raiz).filter { it.ehPasta }.flatMap { pastasDe(it.caminho) }
         return (listOf(Estrutura.SISTEMA, Estrutura.LOGS) +
             listOf(Estrutura.CAIXA_DE_ENTRADA, Estrutura.ITENS, Estrutura.NOTAS).flatMap(::pastasDe))
+            .filter { pasta -> foto.listar(pasta).any { !it.ehPasta && EscritaAtomica.ehTemporario(it.caminho.nome) } }
             .flatMap { acesso.escrita.recuperarPasta(it).entries }
+            .also { if (it.isNotEmpty()) foto.esquecer() }
             .filter { it.value == ResultadoRecuperacao.REQUER_ATENCAO }
             .map { Problema(it.key, "Gravação interrompida; os arquivos .tmp foram preservados para conferência") }
     }
 
-    private fun noDisco(aoTerminar: (EstadoNotas) -> EstadoNotas = { it }, acao: suspend () -> Unit): Job =
+    private fun noDisco(
+        aoTerminar: (EstadoNotas) -> EstadoNotas = { it }, esperarAVez: suspend (suspend () -> Unit) -> Unit = { Disco.naFrente(it) }, acao: suspend () -> Unit,
+    ): Job =
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) { umaPorVez.withLock { acao() } }
+                withContext(Dispatchers.IO) { esperarAVez(acao) }
             } catch (erro: SemPermissao) {
                 _estado.update { it.copy(pastaDasNotas = null) }
                 avisar(erro.message!!)

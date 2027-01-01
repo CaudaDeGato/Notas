@@ -48,7 +48,6 @@ import com.notas.offline.ui.TemaNotas
 import com.notas.offline.ui.entradaDe
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.time.LocalDate
@@ -103,7 +102,7 @@ class CompartilharViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 val caminho = withContext(Dispatchers.IO) {
-                    Disco.umaPorVez.withLock {
+                    Disco.naFrente {
                         val ops = ArquivosSaf(app.contentResolver, pasta)
                         Estrutura.garantir(ops)
                         val itens = Itens(ops, EscritaAtomica(ops), medir = { caminho -> LeitorDeImagem.medidas { ops.abrirDescritor(caminho) } })

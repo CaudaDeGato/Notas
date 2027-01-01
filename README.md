@@ -60,7 +60,10 @@ atualizam para a 1.0.0. O pacote do código tem o mesmo nome desde a 1.0.1.
 * **Arquivos dentro do app**: imagens (`ImageDecoder`, que aplica a rotação da foto), vídeo e áudio (Media3), PDF
   (`androidx.pdf`, ainda beta, com o `PdfRenderer` do Android como reserva), CSV, JSON e código. Todo arquivo tem o botão
   de abrir com outro app. Do conteúdo de CSV, JSON e código, os primeiros 256 KB entram na busca.
-* **Miniaturas** ficam no cache do app, não em `derivados/`: podem ser refeitas e não pesam na pasta nem nos backups.
+* **Miniaturas** ficam no cache do app, não em `derivados/`: podem ser refeitas e não pesam na pasta nem nos backups. As fotos grandes
+  da nota também, já reduzidas (`FotosReduzidas`, até 150 MB).
+* **Leitura da pasta inteira**: lista cada pasta uma vez só (`Fotografia`) e cede a vez ao que a pessoa pediu, recomeçando depois
+  (`Disco.naFrente` e `Disco.cedendoAVez`).
 * **Sem notas privadas nem cofre** (seção 7.1), por decisão de projeto em 23/12/2026: fica para depois da versão 1.0. Um
   `privado` que já esteja em um arquivo continua lá, sem efeito.
 * **Link em cartão**: um link interno sozinho em um parágrafo aparece como cartão na leitura. O arquivo continua com o

@@ -255,7 +255,8 @@ fun OpcoesDeArquivo(capturador: Capturador, fechar: () -> Unit) = ListaDeOpcoes(
     Opcao(R.drawable.ic_photo_camera, "Tirar foto") { fechar(); capturador.foto() },
     Opcao(R.drawable.ic_burst_mode, "Tirar várias fotos", "Volte da câmera para terminar") { fechar(); capturador.fotosSeguidas() },
     Opcao(R.drawable.ic_document_scanner, "Digitalizar documento") { fechar(); capturador.digitalizar() },
-    Opcao(REditor.drawable.ed_attach_file, "Escolher imagem ou arquivo") { fechar(); capturador.arquivos() },
+    Opcao(R.drawable.ic_photo_library, "Escolher mídia", "Fotos, vídeos e GIFs") { fechar(); capturador.midia() },
+    Opcao(REditor.drawable.ed_attach_file, "Escolher arquivo", "PDF, áudio e outros") { fechar(); capturador.arquivos() },
     Opcao(REditor.drawable.ed_content_copy, "Colar imagem copiada") { fechar(); capturador.colar() },
 ))
 
