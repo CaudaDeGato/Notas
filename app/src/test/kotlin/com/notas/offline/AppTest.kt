@@ -1406,6 +1406,20 @@ class AppTest {
             assertTrue(File(pasta, "etiqueta.png").readBytes().contentEquals(png.readBytes()))
             assertEquals("=== etiqueta.png ===\ntexto lido de etiqueta.png\n", File(pasta, "derivados/ocr.txt").readText())
             assertTrue("etiqueta:\n\n![etiqueta](etiqueta.png)" in File(pasta, "nota.md").readText())
+
+            val antes = File(pasta, "nota.md").readText()
+            tela.onNodeWithText("Copiar texto").performClick()
+            esperar("Texto copiado.")
+            assertEquals("texto lido de etiqueta.png", contexto.getSystemService(android.content.ClipboardManager::class.java).primaryClip!!.getItemAt(0).text.toString())
+            assertEquals(antes, File(pasta, "nota.md").readText())
+            tela.onNodeWithText("Pôr na nota").performClick()
+            esperar("Texto posto no fim da nota.")
+            assertEquals(antes.trimEnd() + "\n\ntexto lido de etiqueta.png\n", File(pasta, "nota.md").readText())
+            tela.waitForIdle()
+            foto("12-texto-na-nota")
+            tela.waitUntil(10_000) { tela.onAllNodes(hasText("texto lido de etiqueta.png")).fetchSemanticsNodes().size == 2 } // na nota e no anexo
+            tocarNoTexto("Desfazer")
+            tela.waitUntil(10_000) { File(pasta, "nota.md").readText() == antes }
         }
     }
 

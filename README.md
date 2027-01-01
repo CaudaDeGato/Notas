@@ -180,6 +180,8 @@ atualizam para a 1.0.0. O pacote do código tem o mesmo nome desde a 1.0.1.
 * **Separar uma seção**: a nota nova vai para a caixa de entrada, com cópia dos anexos citados e as mesmas tags. No lugar da
   seção fica um link em cartão. Nos dois casos, a nota de antes fica nas versões anteriores.
 * **Atalhos do ícone** (`res/xml/atalhos.xml`) esperam a recuperação do rascunho e não substituem uma nota em edição.
+* **Texto extraído** (`TextoPorArquivo.porNaNota`): "Copiar texto" leva o texto como foi lido. "Pôr na nota" o acrescenta no fim da nota, com
+  "Desfazer", e põe uma barra invertida nos sinais que o Markdown e as marcas do app interpretariam. Listas continuam listas.
 * **Sem internet**: o app não tem a permissão `INTERNET`. O OCR usa o modelo do ML Kit incluído no app, e o envio de
   estatísticas do ML Kit está desligado. Por isso a melhoria de OCR online (seção 6.3) não foi feita; a decisão
   sobre ela fica para depois da 1.0. O scanner é uma

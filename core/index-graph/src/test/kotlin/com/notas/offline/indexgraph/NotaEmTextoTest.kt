@@ -72,4 +72,16 @@ class NotaEmTextoTest {
         assertEquals("a\n[//]: # (x)", texto("a\n[//]: # (x)"))
         assertEquals("O bolo (https://exemplo.com) e site (https://exemplo.com), [x] e [^1]", texto("O [bolo][Site] e [site], [x] e [^1]\n\n[site]: https://exemplo.com \"Dica\""))
     }
+
+    @Test fun `a barra invertida some ao compartilhar, menos em codigo`() {
+        assertEquals("*T*\n\n127 V* &nc; # 3 C:\\x `a\\*b`", NotaEmTexto.montar("T", "127 V\\* \\&nc; \\# 3 C:\\\\x `a\\*b`", emptyMap(), emptyList(), null))
+    }
+
+    @Test fun `texto extraido entra no fim da nota`() {
+        fun por(corpo: String, texto: String) = TextoPorArquivo.porNaNota(corpo, texto)
+        assertEquals("a\nb\n", por(" \n", "a\n  b "))
+        assertEquals("Oi.\n\na\n", por("Oi.\n\n\n", "a"))
+        assertEquals("```\nx\n```\n\na\n", por("```\nx", "a"))
+        assertEquals("[página 1]\n- ovo\n2. leite, 50 % & sal, joao_silva\n", por("", "[página 1]\n- ovo\n2. leite, 50 % & sal, joao_silva"))
+    }
 }

@@ -30,15 +30,11 @@ class TextoExtraido(private val ops: OperacoesArquivo, private val escrita: Escr
         val caminho = caminhoEm(pasta)
         val atual = if (ops.info(caminho) == null) null else ops.lerTexto(caminho)
         // Uma linha do texto extraído não pode parecer o início de outro bloco.
-        val limpo = texto.trim().lineSequence().joinToString("\n") { if (TextoPorArquivo.BLOCO.matches(it)) " $it" else it }.ifEmpty { SEM_TEXTO }
+        val limpo = texto.trim().lineSequence().joinToString("\n") { if (TextoPorArquivo.BLOCO.matches(it)) " $it" else it }.ifEmpty { TextoPorArquivo.SEM_TEXTO }
         val novo = (atual?.trimEnd()?.plus("\n\n") ?: "") + "=== $original ===\n$limpo\n"
         val condicao = atual?.let { Precondicao.SemMudancaDesde(it.toByteArray(Charsets.UTF_8).sha256()) } ?: Precondicao.NaoExiste
         escrita.gravarTexto(caminho, novo, condicao)
     }
 
     private fun caminhoEm(pasta: Caminho) = pasta / Estrutura.DERIVADOS / Estrutura.TEXTO_EXTRAIDO
-
-    companion object {
-        const val SEM_TEXTO = "(nenhum texto encontrado)"
-    }
 }

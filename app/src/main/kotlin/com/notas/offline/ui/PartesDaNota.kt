@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -26,7 +27,10 @@ import com.notas.offline.editorreader.BotaoIcone
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.notas.offline.editorreader.AcaoLigada
 import com.notas.offline.editorreader.BotaoTexto
+import com.notas.offline.editorreader.BotoesLigados
+import com.notas.offline.editorreader.R as REditor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,6 +55,7 @@ import com.notas.offline.editorreader.dataOuNulo
 import com.notas.offline.editorreader.porExtenso
 import com.notas.offline.indexgraph.Documento
 import com.notas.offline.indexgraph.Modelos
+import com.notas.offline.indexgraph.TextoPorArquivo
 import com.notas.offline.indexgraph.TipoCampo
 import com.notas.offline.indexgraph.TipoDeArquivo
 import java.time.LocalDate
@@ -135,7 +140,7 @@ fun RodapeDaNota(nota: NotaAberta, referencias: List<Documento>, modelo: NotasVi
             Text("Arquivos", recuo, style = MaterialTheme.typography.titleMedium)
             Column(verticalArrangement = Arrangement.spacedBy(ESPACO_DA_LISTA)) {
                 nota.anexos.forEachIndexed { i, anexo ->
-                    CartaoAnexo(anexo, nota.textos[anexo.caminho.nome], modelo, ListItemDefaults.segmentedShapes(i, nota.anexos.size).shape) { abrirFora(anexo) }
+                    CartaoAnexo(anexo, nota.textos[anexo.caminho.nome], nota.editavel, modelo, ListItemDefaults.segmentedShapes(i, nota.anexos.size).shape) { abrirFora(anexo) }
                 }
             }
         }
@@ -171,7 +176,7 @@ private fun Etiqueta(texto: String) = Surface(
 ) { Text(texto, Modifier.padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelLarge) }
 
 @Composable
-private fun CartaoAnexo(anexo: AnexoVisto, texto: String?, modelo: NotasViewModel, forma: Shape, abrirFora: () -> Unit) {
+private fun CartaoAnexo(anexo: AnexoVisto, texto: String?, porNaNota: Boolean, modelo: NotasViewModel, forma: Shape, abrirFora: () -> Unit) {
     var aberto by rememberSaveable(anexo.caminho.texto) { mutableStateOf(false) }
     val foto = rememberOrigem(chaveDoArquivo(anexo.caminho).takeIf { TipoDeArquivo.de(anexo.caminho.nome) == TipoDeArquivo.IMAGEM }, marca = "anexo")
     Card(Modifier.fillMaxWidth(), shape = forma, colors = CardDefaults.cardColors(MaterialTheme.colorScheme.surfaceContainer, MaterialTheme.colorScheme.onSurface)) {
@@ -186,8 +191,19 @@ private fun CartaoAnexo(anexo: AnexoVisto, texto: String?, modelo: NotasViewMode
                 BotaoIcone(abrirFora) { Icon(painterResource(R.drawable.ic_abrir_fora), "Abrir ${anexo.caminho.nome} com outro app") }
             }
             if (texto != null) {
-                BotaoTexto({ aberto = !aberto }) { Text(if (aberto) "Esconder o texto extraído" else "Ver o texto extraído") }
-                AnimatedVisibility(aberto) { Text(texto, Modifier.padding(bottom = 8.dp), style = MaterialTheme.typography.bodyMedium) }
+                BotaoTexto({ aberto = !aberto }, Modifier.offset(x = (-12).dp)) { // a letra fica na linha do texto
+                    Text(if (aberto) "Esconder o texto extraído" else "Ver o texto extraído")
+                }
+                AnimatedVisibility(aberto) {
+                    // À direita, o cartão só reserva o espaço do botão de abrir fora.
+                    Column(Modifier.padding(end = 8.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Text(texto, Modifier.padding(horizontal = 4.dp), style = MaterialTheme.typography.bodyMedium)
+                        if (texto != TextoPorArquivo.SEM_TEXTO) BotoesLigados(listOfNotNull(
+                            AcaoLigada(REditor.drawable.ed_content_copy, "Copiar texto") { modelo.copiarTexto(texto) },
+                            if (porNaNota) AcaoLigada(R.drawable.ic_por_na_nota, "Pôr na nota") { modelo.porNaNota(texto) } else null,
+                        ))
+                    }
+                }
             }
         }
     }

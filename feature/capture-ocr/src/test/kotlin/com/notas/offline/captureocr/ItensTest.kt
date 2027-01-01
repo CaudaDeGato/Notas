@@ -1,5 +1,6 @@
 package com.notas.offline.captureocr
 
+import com.notas.offline.indexgraph.TextoPorArquivo
 import com.notas.offline.arquivos.ArquivosEmDisco
 import com.notas.offline.arquivos.Caminho
 import com.notas.offline.arquivos.EscritaAtomica
@@ -116,7 +117,7 @@ class ItensTest {
         texto.acrescentar(pasta, "a.jpg", "linha\n=== b.pdf ===\nfim")
         assertEquals(listOf("b.pdf"), texto.faltam(pasta, originais))
         texto.acrescentar(pasta, "b.pdf", " ")
-        assertEquals(mapOf("a.jpg" to "linha\n === b.pdf ===\nfim", "b.pdf" to TextoExtraido.SEM_TEXTO), texto.ler(pasta))
+        assertEquals(mapOf("a.jpg" to "linha\n === b.pdf ===\nfim", "b.pdf" to TextoPorArquivo.SEM_TEXTO), texto.ler(pasta))
     }
 
     @Test fun `nomes recebidos ficam validos no armazenamento`() {

@@ -3,6 +3,7 @@ package com.notas.offline.editorreader
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import com.notas.offline.indexgraph.BotaoDaNota
+import com.notas.offline.indexgraph.TextoPorArquivo
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -226,6 +227,20 @@ class EditorTest {
         assertEquals(TextRange(6), editor.valor.selection)
         editor.desfazer()
         assertEquals("- a", editor.texto)
+    }
+
+    @Test fun `texto extraido de uma foto se le como estava nela`() {
+        val linhas = listOf(
+            "# 3 portas", "127 V* 60 Hz*", "---", "TOTAL", "===", "- - -", "> 5 kg", "&nc;", "&fcf;", "&bcopiar; x", "[[itm_a1|Bolo]]", "[^1] e [a](b)", "[a]: b",
+            "```", "~~~", "a ~~b~~ `c`", "C:\\*.txt", "<b>x</b> <!-- y", "__init__ _a_", "&amp; &#35;", "| a | b |", "--- | ---", "|---|---|", "    recuo", "####### x",
+        )
+        fun conferir(texto: List<String>) {
+            val d = DocumentoMarkdown.ler(TextoPorArquivo.porNaNota("Antes.", texto.joinToString("\n")))
+            assertEquals(listOf("Antes.", texto.joinToString(" ") { it.trim() }), d.blocos.map { textoPuro(it, d.links) })
+            assertEquals(emptySet<Int>(), d.quebras)
+        }
+        conferir(linhas)
+        linhas.forEach { conferir(listOf(it)); conferir(listOf("a", it, "b")) }
     }
 
     @Test fun `novo cartao quebra a leitura, sem mudar as linhas das tarefas`() {

@@ -1,5 +1,12 @@
 package com.notas.offline.editorreader
 
+import androidx.compose.material3.ButtonShapes
+import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ToggleButtonShapes
 import androidx.compose.foundation.layout.Arrangement
@@ -52,6 +59,27 @@ fun <T> Escolha(opcoes: List<Pair<T, String>>, escolhida: T, modifier: Modifier 
                 colors = if (naJanela) ToggleButtonDefaults.colors(containerColor = MaterialTheme.colorScheme.caixaDeTexto) else ToggleButtonDefaults.colors(),
             ) {
                 if (preencher) Text(nome, maxLines = 1, autoSize = TextAutoSize.StepBased(10.sp, 14.sp)) else Text(nome)
+            }
+        }
+    }
+
+/** Uma ação de [BotoesLigados]. */
+class AcaoLigada(@param:DrawableRes val icone: Int, val nome: String, val aoTocar: () -> Unit)
+
+/** Botões conectados que fazem algo, em vez de escolher. Dividem a largura por igual, e só o primeiro tem a cor cheia. */
+@Composable
+fun BotoesLigados(acoes: List<AcaoLigada>, modifier: Modifier = Modifier) =
+    Row(modifier.fillMaxWidth(), Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
+        acoes.forEachIndexed { i, acao ->
+            val formas = formaNaLinha(i, acoes.size)
+            Button(
+                acao.aoTocar, ButtonShapes(formas.shape, formas.pressedShape), Modifier.weight(1f).heightIn(min = 48.dp),
+                colors = if (i == 0) ButtonDefaults.buttonColors() else ButtonDefaults.filledTonalButtonColors(),
+                contentPadding = PaddingValues(horizontal = 12.dp),
+            ) {
+                Icon(painterResource(acao.icone), null, Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(acao.nome, maxLines = 1, autoSize = TextAutoSize.StepBased(10.sp, 14.sp))
             }
         }
     }

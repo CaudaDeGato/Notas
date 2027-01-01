@@ -356,7 +356,8 @@ fun Leitura(
                     Box(Modifier.widthIn(max = 720.dp)) { BlocoNoCartao(i, bloco, documento, abertos, Modifier.padding(top = antesDe(i)), comTopo = topo != null) }
                 }
                 rodape?.let {
-                    item {
+                    // Com nome, ele continua o mesmo quando a nota ganha um bloco: o que estava aberto nele não se fecha.
+                    item(key = "rodape") {
                         Box(Modifier.larguraDoCartao().padding(top = if (fora == 0) 0.dp else ENTRE_BLOCOS + ANTES_DO_RODAPE).widthIn(max = 720.dp + RECUO_DO_CARTAO * 2)) {
                             CompositionLocalProvider(LocalContentColor provides MaterialTheme.colorScheme.onBackground) { it() }
                         }

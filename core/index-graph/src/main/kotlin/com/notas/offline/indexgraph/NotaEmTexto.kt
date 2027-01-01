@@ -14,7 +14,8 @@ object NotaEmTexto {
     private val LINHA_DA_TABELA = Regex("(?m)^\\s*\\|?\\s*:?-{3,}:?\\s*(?:\\|\\s*:?-{3,}:?\\s*)+\\|?\\s*(?:\n|$)")
     private val NEGRITO = Regex("\\*\\*([^*\\n]+)\\*\\*")
 
-    private val SIMBOLO = Regex("(?<!\\\\)&(?:#\\d{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});")
+    /** Uma barra invertida some e deixa o sinal seguinte como está, mesmo que ele seja o `&` de um código. */
+    private val SIMBOLO_OU_ESCAPE = Regex("\\\\[!-/:-@\\[-`{-~]|&(?:#\\d{1,7}|#[xX][0-9a-fA-F]{1,6}|[A-Za-z][A-Za-z0-9]{1,31});")
     private val DEFINICAO = Regex(" {0,3}\\[(?!\\^)([^\\[\\]]+)]:\\s*(<[^<>]*>|[^\\s<]\\S*)(?:\\s+(?:\"[^\"]*\"|'[^']*'|\\([^()]*\\)))?\\s*")
     private val POR_NOME = Regex("(?<!!)\\[([^\\[\\]]+)](?:\\[([^\\[\\]]*)])?(?!\\()")
     private val markdown = Parser.builder().build()
@@ -60,11 +61,12 @@ object NotaEmTexto {
 
     private fun chave(nome: String) = nome.trim().lowercase().replace(Regex("\\s+"), " ")
 
-    /** Troca `&nbsp;`, `&frac12;` e os outros códigos pelo símbolo, menos dentro de código. */
+    /** Troca `&nbsp;`, `&frac12;` e os outros códigos pelo símbolo e tira a barra invertida de sinais como `\*`, menos dentro de código. */
     private fun comSimbolos(texto: String) = LeitorLinks.linhas(texto).joinToString("\n") { (linha, emCodigo) ->
         val codigo = if (emCodigo) listOf(linha.indices) else LeitorLinks.trechosDeCodigo(linha)
-        SIMBOLO.replace(linha) { m ->
+        SIMBOLO_OU_ESCAPE.replace(linha) { m ->
             if (codigo.any { m.range.first in it }) m.value
+            else if (m.value[0] == '\\') m.value.drop(1)
             else (markdown.parse(m.value).firstChild?.firstChild as? Text)?.literal ?: m.value
         }
     }

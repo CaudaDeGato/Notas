@@ -60,6 +60,7 @@ import com.notas.offline.indexgraph.Documento
 import com.notas.offline.indexgraph.Frontmatter
 import com.notas.offline.indexgraph.LeitorDasNotas
 import com.notas.offline.indexgraph.LinkInterno
+import com.notas.offline.indexgraph.TextoPorArquivo
 import com.notas.offline.indexgraph.TipoCampo
 import com.notas.offline.indexgraph.IdEstavel
 import com.notas.offline.editorreader.NotaEmPdf
@@ -933,16 +934,37 @@ class NotasViewModel(app: Application) : AndroidViewModel(app) {
             val nota = _estado.value.aberta?.takeIf { it.caminho == vista.caminho && it.corpo == vista.corpo } ?: throw MudouForaDoApp(vista.caminho!!)
             val nova = gravar(acesso, nota, nota.comCorpo(corpo))
             mostrar(nova)
-            _estado.update { it.copy(mensagem = "Cartões em nova ordem.", desfazer = { voltarOrdem(nota, nova) }) }
+            _estado.update { it.copy(mensagem = "Cartões em nova ordem.", desfazer = { voltarTexto(nota, nova) }) }
             atualizar()
         }
     }
 
-    private fun voltarOrdem(antes: NotaAberta, depois: NotaAberta) {
+    /** O [texto] extraído de um anexo entra no fim da nota aberta. */
+    fun porNaNota(texto: String) {
+        val acesso = acesso ?: return
+        val caminho = _estado.value.aberta?.takeIf { it.editor == null && it.editavel }?.caminho ?: return
+        // Dois toques seguidos não põem o texto duas vezes.
+        if (_estado.value.salvando) return
+        _estado.update { it.copy(salvando = true) }
+        noDisco(aoTerminar = { it.copy(salvando = false) }) {
+            val nota = _estado.value.aberta?.takeIf { it.caminho == caminho && it.editor == null } ?: return@noDisco
+            val nova = gravar(acesso, nota, nota.comCorpo(TextoPorArquivo.porNaNota(nota.corpo, texto)))
+            trocarNaTela(nova)
+            _estado.update { it.copy(mensagem = "Texto posto no fim da nota.", desfazer = { voltarTexto(nota, nova) }) }
+            atualizar()
+        }
+    }
+
+    /** Só se a nota ainda estiver à vista, na leitura. */
+    private fun trocarNaTela(nova: NotaAberta) = _estado.update { e ->
+        e.copy(aberta = e.aberta?.let { if (it.caminho == nova.caminho && it.editor == null) it.copy(conteudo = nova.conteudo, sha256 = nova.sha256) else it })
+    }
+
+    private fun voltarTexto(antes: NotaAberta, depois: NotaAberta) {
         val acesso = acesso ?: return
         noDisco {
             val volta = gravar(acesso, depois, antes.conteudo)
-            _estado.update { e -> e.copy(aberta = e.aberta?.let { if (it.caminho == volta.caminho && it.editor == null) it.copy(conteudo = volta.conteudo, sha256 = volta.sha256) else it }) }
+            trocarNaTela(volta)
             atualizar()
         }
     }
