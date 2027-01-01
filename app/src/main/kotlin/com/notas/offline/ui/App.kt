@@ -219,7 +219,7 @@ fun App(modelo: NotasViewModel, pedidoDeBackup: Int = 0) = CompositionLocalProvi
     if (adicionando) FolhaDeCaptura("Adicionar", { adicionando = false }) {
         val nova = { molde: Modelo? -> adicionando = false; modelo.novaNota(molde) }
         ListaDeOpcoes(listOf(Opcao(R.drawable.ic_note_add, "Nova nota") { nova(null) }) + (Modelos.EMBUTIDOS + estado.modelos).map { molde ->
-            val icone = when (molde) { Modelos.RECEITA -> R.drawable.ic_soup_kitchen; Modelos.MANUAL -> R.drawable.ic_menu_book; else -> REditor.drawable.ed_description }
+            val icone = when (molde) { Modelos.RECEITA -> R.drawable.ic_soup_kitchen; Modelos.MANUAL -> R.drawable.ic_menu_book; Modelos.ENXOVAL -> R.drawable.ic_chair; else -> REditor.drawable.ed_description }
             Opcao(icone, molde.nome) { nova(molde) }
         })
         OpcoesDeArquivo(capturador) { adicionando = false }

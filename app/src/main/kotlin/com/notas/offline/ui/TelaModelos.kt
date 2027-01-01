@@ -28,7 +28,7 @@ import com.notas.offline.NotasViewModel
 import com.notas.offline.editorreader.PainelComLista
 import com.notas.offline.indexgraph.Modelo
 
-/** Só os modelos que a pessoa salvou. Receita e Manual vêm com o app e não têm arquivo. */
+/** Só os modelos que a pessoa salvou. Receita, Manual e Enxoval vêm com o app e não têm arquivo. */
 @Composable
 fun TelaModelos(modelos: List<Modelo>, modelo: NotasViewModel) {
     var escolhido by rememberSaveable { mutableStateOf<String?>(null) }
@@ -38,7 +38,7 @@ fun TelaModelos(modelos: List<Modelo>, modelo: NotasViewModel) {
             PainelComLista("Modelos", "Fechar", modelo::fecharModelos) {
                 Texto(
                     if (modelos.isEmpty()) "Você ainda não salvou nenhum modelo. Abra uma nota e escolha Salvar como modelo, no menu dela."
-                    else "Toque em um modelo para renomear ou excluir. Receita e Manual vêm com o app e não mudam.",
+                    else "Toque em um modelo para renomear ou excluir. Receita, Manual e Enxoval vêm com o app e não mudam.",
                 )
                 LazyColumn(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(ESPACO_DA_LISTA)) {
                     itemsIndexed(modelos, key = { _, m -> m.arquivo.orEmpty() }) { i, m ->

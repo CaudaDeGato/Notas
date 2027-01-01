@@ -449,6 +449,21 @@ private fun Modifier.cartoes(lista: LazyListState, inicios: List<Int>, fora: Int
     }
 }
 
+/** Para uma nota que não é mostrada por [Leitura]: o cartão da lista se abre até o fundo dela, como em uma nota de vários cartões. */
+@Composable
+fun Modifier.saiDoCartaoDaLista(): Modifier {
+    val fundo = MaterialTheme.colorScheme.background
+    val canto = MaterialTheme.shapes.extraLarge
+    val voo = LocalVoo.current
+    val caminho = remember { Path() }
+    val camada = rememberGraphicsLayer()
+    val aqui = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    return onPlaced { aqui[0] = it }.drawWithContent {
+        val raio = canto.topStart.toPx(size, this)
+        if (!cartaoEmVoo(voo, aqui[0], Rect(0f, 0f, size.width, size.height + raio), raio, fundo, caminho, camada) { this@drawWithContent.drawContent() }) drawContent()
+    }
+}
+
 /** O mesmo resultado de [Leitura], sem rolagem própria, para mostrar trechos curtos dentro de outra lista. */
 @Composable
 internal fun TrechoLido(corpo: String, acoes: AcoesLeitura) {

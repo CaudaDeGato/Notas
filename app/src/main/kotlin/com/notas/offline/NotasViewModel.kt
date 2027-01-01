@@ -823,6 +823,7 @@ class NotasViewModel(app: Application) : AndroidViewModel(app) {
     // --- Editar ---
 
     fun novaNota(modelo: Modelo? = null) {
+        if (modelo?.tipo == Modelos.ENXOVAL.tipo) return novoEnxoval(modelo!!)
         val corpo = modelo?.corpo.orEmpty()
         val detalhes = Detalhes(modelo?.tipo)
         val editor = EstadoEditor.novo(corpo, detalhesIniciais = detalhes)
@@ -958,6 +959,52 @@ class NotasViewModel(app: Application) : AndroidViewModel(app) {
     /** Só se a nota ainda estiver à vista, na leitura. */
     private fun trocarNaTela(nova: NotaAberta) = _estado.update { e ->
         e.copy(aberta = e.aberta?.let { if (it.caminho == nova.caminho && it.editor == null) it.copy(conteudo = nova.conteudo, sha256 = nova.sha256) else it })
+    }
+
+    // --- Enxoval ---
+
+    /** Já nasce salvo: a tela dele não passa pelo editor. */
+    private fun novoEnxoval(modelo: Modelo) {
+        val acesso = acesso ?: return
+        if (_estado.value.salvando) return
+        _estado.update { it.copy(salvando = true) }
+        noDisco(aoTerminar = { it.copy(salvando = false) }) {
+            mostrar(lerNota(acesso, acesso.itens.criarNota(modelo.nome, modelo.corpo) { it.com("tipo", modelo.tipo!!) }, modelo.nome))
+            atualizar()
+        }
+    }
+
+    /**
+     * Grava [corpo] no enxoval aberto. A tela muda no toque e, se a gravação falhar, volta ao que está no arquivo. Com [aviso], que é
+     * o de uma exclusão, dá para desfazer, e o texto de antes fica nas versões anteriores. [soMarca] é para o que não muda a busca.
+     */
+    fun mudarEnxoval(corpo: String, aviso: String? = null, soMarca: Boolean = false) {
+        val acesso = acesso ?: return
+        val vista = _estado.value.aberta?.takeIf { it.editor == null && it.editavel && it.caminho != null } ?: return
+        if (corpo == vista.corpo) return
+        val caminho = vista.caminho!!
+        // Desfazer uma exclusão agora apagaria também esta mudança.
+        if (_estado.value.desfazer != null) mensagemVista()
+        _estado.update { e -> e.copy(aberta = e.aberta?.let { if (it.caminho == caminho) it.copy(conteudo = it.comCorpo(corpo)) else it }) }
+        noDisco {
+            var gravou = false
+            try {
+                val nota = lerNota(acesso, caminho, vista.titulo)
+                val aberta = _estado.value.aberta?.takeIf { it.caminho == caminho }
+                // Os toques são gravados em ordem, então o arquivo tem de estar como a tela estava antes deste.
+                if (aberta != null && aberta.sha256 != nota.sha256 || nota.corpo != vista.corpo) throw MudouForaDoApp(caminho)
+                val nova = gravar(acesso, nota, nota.comCorpo(corpo))
+                gravou = true
+                _estado.update { e -> e.copy(aberta = e.aberta?.let { if (it.caminho == caminho) it.copy(sha256 = nova.sha256) else it }) }
+                if (aviso != null) {
+                    guardarVersao(acesso, nota, nova)
+                    _estado.update { it.copy(mensagem = aviso, desfazer = { voltarTexto(nota, nova) }) }
+                }
+                if (!soMarca) atualizar()
+            } finally {
+                if (!gravou) try { reler(acesso, vista) } catch (_: IOException) { }
+            }
+        }
     }
 
     private fun voltarTexto(antes: NotaAberta, depois: NotaAberta) {

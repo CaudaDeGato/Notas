@@ -167,6 +167,11 @@ atualizam para a 1.0.0. O pacote do código tem o mesmo nome desde a 1.0.1.
 * **Barra do editor**: segurar um botão por um segundo mostra o nome dele. "Limpar formatação" tira negrito, itálico, tachado, código na linha,
   título e citação, e deixa listas, links, fotos e tabelas. "Comentário oculto" escreve `[//]: # (texto)`. Os símbolos entram como caracteres comuns.
 * **Colinha de Markdown**: só entra em `Colinha.kt` o que a leitura mostra de verdade.
+* **Enxoval** (`Enxoval.kt` e `TelaEnxoval.kt`), por decisão de projeto em 01/01/2027: um modelo com tela própria na leitura. O arquivo é Markdown comum: cada
+  cômodo é um título `##` em um cartão (`&nc;` e `&fca;`), e cada item é uma tarefa, `- [ ] Copos · Normal · 12 × R$ 8,00`, com a descrição recuada na linha de
+  baixo. Uma tarefa escrita à mão só com o nome também vale, como Normal e sem preço. O que não é item fica no arquivo, e a tela avisa. Um preço só, o de uma
+  unidade; sem ele, o item não entra nos totais. A nota é criada já salva, só com os cômodos. Excluir um item ou cômodo tem "Desfazer" e guarda a versão
+  anterior. O ícone do cômodo vem do nome dele (`iconeDoComodo`).
 * **Compartilhar como texto** troca códigos como `&frac12;` pelo símbolo e tira comentários e linhas `[nome]: endereço`, como a leitura.
 * **Versões anteriores**: ao salvar uma edição, o estado de antes vai para `_sistema/versoes/<id>/`, em Markdown comum. Ficam as
   5 últimas, por decisão de projeto em 24/12/2026. Marcar uma tarefa ou consertar um link não gera versão. Uma nota sem `id`

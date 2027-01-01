@@ -85,7 +85,7 @@ private val CHIPS = listOf("Fora da caixa de entrada" to NotasViewModel.FORA_DA_
 
 private val FILTROS = listOf(
     "pasta:caixa-de-entrada" to "Só uma pasta: caixa-de-entrada ou lixeira",
-    "tipo:receita" to "Só um tipo: receita ou manual",
+    "tipo:receita" to "Só um tipo: receita, manual ou enxoval",
     "tag:" to "Com a tag que você escrever",
     "\"\"" to "Frase exata, entre aspas",
     "-" to "Tira dos resultados o que vier depois do traço",

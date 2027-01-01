@@ -23,6 +23,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
 import com.notas.offline.editorreader.BarraEmCartao
@@ -146,6 +149,9 @@ fun TelaNota(nota: NotaAberta, estado: EstadoNotas, modelo: NotasViewModel, capt
     Voltar(cozinhando || editor != null, voltar)
     val documento = remember(estado.catalogo, nota.caminho) { estado.catalogo.documentos.firstOrNull { it.nota == nota.caminho && it.nota != null } }
     // Em uma receita o botão da cozinha já ocupa o lugar, e o sumário vai sempre para o menu.
+    val enxoval = nota.detalhes.tipo == Modelos.ENXOVAL.tipo
+    val podeMudar = nota.editavel && nota.caminho != null
+    var folhaDoEnxoval by rememberSaveable(nota.caminho?.texto) { mutableStateOf<FolhaDoEnxoval?>(null) }
     val sumarioNoMenu = Ajustes.sumarioNoMenu || nota.detalhes.tipo == Modelos.RECEITA.tipo
     val modo = when { editor != null -> Modo.EDICAO; cozinhando -> Modo.COZINHA; else -> Modo.LEITURA }
 
@@ -223,11 +229,19 @@ fun TelaNota(nota: NotaAberta, estado: EstadoNotas, modelo: NotasViewModel, capt
                                     if (nota.detalhes.tipo == Modelos.RECEITA.tipo) {
                                         BotaoDeBarra(R.drawable.ic_soup_kitchen, "Modo cozinha") { cozinhando = true }
                                     }
-                                    if (titulos.size > 1 && !sumarioNoMenu) {
+                                    if (titulos.size > 1 && !sumarioNoMenu && !enxoval) {
                                         BotaoDeBarra(REditor.drawable.ed_toc, "Sumário") { vendoSumario = true }
                                     }
-                                    if (documento != null) BotaoDeBarra(R.drawable.ic_paleta, "Cor da nota") { colorindo = true }
-                                    BotaoDeBarra(REditor.drawable.ed_edit, "Editar", aoTocar = modelo::editar)
+                                    if (enxoval) {
+                                        // A cor e o texto vão para o menu: aqui, criar um cômodo é o que mais se usa.
+                                        if (podeMudar) Botao({ folhaDoEnxoval = FolhaDoEnxoval(FolhaDoEnxoval.Tipo.NOVO_COMODO) }, Modifier.padding(horizontal = 4.dp)) {
+                                            Icon(painterResource(R.drawable.ic_add), null, Modifier.size(18.dp))
+                                            Text("Cômodo", Modifier.padding(start = 8.dp))
+                                        }
+                                    } else {
+                                        if (documento != null) BotaoDeBarra(R.drawable.ic_paleta, "Cor da nota") { colorindo = true }
+                                        BotaoDeBarra(REditor.drawable.ed_edit, "Editar", aoTocar = modelo::editar)
+                                    }
                                     Box {
                                         BotaoDeBarra(R.drawable.ic_more_vert, "Mais opções") { menu = true }
                                         Menu(menu, { menu = false }) {
@@ -236,7 +250,9 @@ fun TelaNota(nota: NotaAberta, estado: EstadoNotas, modelo: NotasViewModel, capt
                                             val fixada = documento?.id?.texto in estado.fixadas
                                             listOf(
                                                 listOfNotNull(
-                                                    if (titulos.size > 1 && sumarioNoMenu) ItemDeMenu("Sumário") { vendoSumario = true } else null,
+                                                    if (enxoval) ItemDeMenu("Editar título e texto", aoTocar = modelo::editar) else null,
+                                                    if (enxoval && documento != null) ItemDeMenu("Cor da nota") { colorindo = true } else null,
+                                                    if (titulos.size > 1 && sumarioNoMenu && !enxoval) ItemDeMenu("Sumário") { vendoSumario = true } else null,
                                                     // Uma nota da lixeira não entra no mapa.
                                                     if (documento != null) ItemDeMenu("Ver ligações") { ligacoes = true } else null,
                                                     if (nota.editavel && !nota.tituloFixo) ItemDeMenu("Versões anteriores") { modelo.abrirVersoes() } else null,
@@ -248,8 +264,8 @@ fun TelaNota(nota: NotaAberta, estado: EstadoNotas, modelo: NotasViewModel, capt
                                                         escopo.launch { modelo.pdfDaNota(nota, corpo, porcoes)?.let { compartilharPdf(contexto, nota.titulo, it) } }
                                                     },
                                                     if (documento != null && receita) ItemDeMenu("Fazer lista de compras") { modelo.listaDeCompras(listOf(documento to corpo)) } else null,
-                                                    if (documento != null && nota.editavel && !nota.tituloFixo && titulos.isNotEmpty()) ItemDeMenu("Separar uma seção") { separando = true } else null,
-                                                    if (cartoes.vale && nota.editavel && nota.caminho != null) ItemDeMenu("Organizar cartões") { organizando = true } else null,
+                                                    if (documento != null && nota.editavel && !nota.tituloFixo && titulos.isNotEmpty() && !enxoval) ItemDeMenu("Separar uma seção") { separando = true } else null,
+                                                    if (cartoes.vale && podeMudar) ItemDeMenu(if (enxoval) "Organizar cômodos" else "Organizar cartões") { organizando = true } else null,
                                                     ItemDeMenu("Salvar como modelo") { nomeDoModelo = nota.titulo },
                                                 ),
                                                 listOfNotNull(
@@ -296,6 +312,14 @@ fun TelaNota(nota: NotaAberta, estado: EstadoNotas, modelo: NotasViewModel, capt
                             modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom)),
                             aoAnexar = { anexando = true },
                             aoReceberImagem = { modelo.receber("", listOf(imagemDoTeclado(contexto.contentResolver, it))) },
+                        )
+                    } else if (enxoval) {
+                        TelaEnxoval(
+                            nota.corpo, if (podeMudar) modelo::mudarEnxoval else null, { folhaDoEnxoval = it },
+                            WindowInsets.safeDrawing.asPaddingValues().calculateBottomPadding() + 32.dp,
+                            if (!temRodape(nota, referencias)) null else { {
+                                RodapeDaNota(nota, referencias, modelo, { escopo.launch { abrirFora(contexto, modelo, it.caminho) } }) { modelo.abrir(it) }
+                            } },
                         )
                     } else {
                         val naCozinha = visto == Modo.COZINHA
@@ -366,6 +390,7 @@ fun TelaNota(nota: NotaAberta, estado: EstadoNotas, modelo: NotasViewModel, capt
         Camada(estado.linkQuebrado, modelo::deixarLinkQuebrado) { link -> LinkQuebrado(link, estado, nota.editavel, modelo) }
         if (anexando) FolhaDeCaptura("Guardar junto desta nota", { anexando = false }) { OpcoesDeArquivo(capturador) { anexando = false } }
         if (organizando && editor == null) FolhaDosCartoes(cartoes, corDaNota?.esquema ?: MaterialTheme.colorScheme, { organizando = false }, modelo::organizarCartoes)
+        folhaDoEnxoval?.takeIf { enxoval && podeMudar && editor == null }?.let { FolhaAberta(it, nota.corpo, { folhaDoEnxoval = null }, modelo::mudarEnxoval) }
         if (excluindo) AlertDialog(
             onDismissRequest = { excluindo = false },
             title = { Text("Enviar para a lixeira?") },

@@ -1301,6 +1301,95 @@ class AppTest {
         }
     }
 
+    @Test @Config(qualifiers = "+night") fun `enxoval do comeco ao fim`() {
+        abrirApp().use { cenario ->
+            tocar("Adicionar")
+            esperar("Enxoval")
+            tela.onNodeWithText("Enxoval").performClick()
+            esperar("Cômodo")
+            esperar("Lavanderia")
+            foto("210-enxoval-vazio")
+            val arquivo = "caixa-de-entrada/" + File(pastaDasNotas, "caixa-de-entrada").list()!!.single()
+            fun item(comodo: String, nome: String, preco: String, nivel: String, descricao: String = "", mais: Int = 0) {
+                tocar("Adicionar item em $comodo")
+                esperar("Novo item")
+                campo(0).performTextInput(nome)
+                if (descricao.isNotEmpty()) campo(1).performTextInput(descricao)
+                repeat(mais) { tela.onNodeWithContentDescription("Mais um").performClick() }
+                campo(3).performTextInput(preco)
+                tela.onAllNodesWithText(nivel).let { it[it.fetchSemanticsNodes().lastIndex] }.performClick()
+                if (mais > 0) foto("211-novo-item")
+                tela.onNodeWithText("Adicionar").performClick()
+                esperarNoArquivo(arquivo, nome)
+                tela.waitUntil(10_000) { tela.onAllNodesWithText("Novo item").fetchSemanticsNodes().isEmpty() }
+            }
+            item("Cozinha", "Copos", "8", "Normal", "Vidro, 300 ml", mais = 11)
+            item("Cozinha", "Geladeira", "2.800", "Essencial")
+            item("Cozinha", "Fogão", "1200,50", "Essencial")
+            item("Sala", "Sofá", "", "Importante")
+            esperarNoArquivo(arquivo, "- [ ] Copos · Normal · 12 × R$ 8,00\n  Vidro, 300 ml\n- [ ] Geladeira · Essencial · R$ 2.800,00\n- [ ] Fogão · Essencial · R$ 1.200,50\n")
+            // Dois toques seguidos entram os dois.
+            tocar("Geladeira, comprado")
+            tocar("Copos, comprado")
+            esperarNoArquivo(arquivo, "- [x] Copos")
+            esperarNoArquivo(arquivo, "- [x] Geladeira")
+            tocar("Copos, comprado")
+            esperarNoArquivo(arquivo, "- [ ] Copos")
+            tela.onNodeWithText("Copos").performClick()
+            esperar("Preço unitário: R$ 8,00")
+            foto("212-enxoval")
+            tela.onNodeWithText("Comprados").performClick()
+            tela.onNodeWithText("Fogão").assertDoesNotExist()
+            tela.onNodeWithText("Geladeira").assertExists()
+            foto("213-comprados")
+            tela.onNodeWithText("Todos").performClick()
+
+            tela.onNodeWithText("Editar item").performClick()
+            esperar("Salvar")
+            foto("214-editar-item")
+            tela.onNodeWithText("Excluir").performClick()
+            esperar("Desfazer")
+            tela.onNodeWithText("Copos").assertDoesNotExist()
+            tela.onNodeWithText("Desfazer").performClick()
+            esperar("Copos")
+            esperarNoArquivo(arquivo, "  Vidro, 300 ml")
+
+            tocar("Recolher Cozinha")
+            esperarNoArquivo(arquivo, "## Cozinha\n&fcf;")
+            tocar("Abrir Cozinha")
+            esperarNoArquivo(arquivo, "## Cozinha\n&fca;")
+            tela.onNodeWithText("Cômodo").performClick()
+            esperar("Novo cômodo")
+            campo(0).performTextInput("Varanda")
+            tela.onNodeWithText("Adicionar").performClick()
+            esperarNoArquivo(arquivo, "&nc;\n\n## Varanda\n&fca;\n")
+
+            // Uma mudança de fora não é perdida, e a tela passa a mostrá-la.
+            File(pastaDasNotas, arquivo).run { writeText(readText().replace("Fogão", "Cooktop")) }
+            tocar("Fogão, comprado")
+            esperar("Cooktop")
+            assertTrue("- [ ] Cooktop" in File(pastaDasNotas, arquivo).readText())
+
+            tocar("Mais opções")
+            esperar("Editar título e texto")
+            fotoDeCima("215-menu")
+            tela.onNodeWithText("Editar título e texto").performClick()
+            esperar("Salvar")
+            esperarEdicao()
+            // O texto longo abre no fim, com o título recolhido: o único campo é o do texto.
+            campo(0).performTextReplacement("Medir a porta antes\n\n## Sala\n- [ ] Sofá novo\n- [x] Tapete · Opcional · R$ 90,00\n")
+            tela.onNodeWithText("Salvar").performClick()
+            esperarNoArquivo(arquivo, "Medir a porta antes")
+            esperar("mais texto, que não aparece aqui")
+            esperar("Cômodo")
+            cenario.onActivity { m -> modelo(m).run { mudarCor(estado.value.catalogo.documentos.single(), CorDaNota(com.notas.offline.Tom.entries.first(), com.notas.offline.Tema.CLARO, false)) } }
+            foto("216-com-cor")
+            tocar("Voltar")
+            esperar("Medir a porta antes")
+            foto("217-na-lista")
+        }
+    }
+
     @Test fun `filtro se soma a busca, e a lixeira avisa o que ja esta nela`() {
         File(pastaDasNotas, "lixeira").mkdirs()
         File(pastaDasNotas, "notas").mkdirs()

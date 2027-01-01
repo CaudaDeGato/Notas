@@ -58,7 +58,9 @@ object Modelos {
             CampoDoModelo("local_fisico", "Onde fica"),
         ),
     )
-    val EMBUTIDOS = listOf(RECEITA, MANUAL)
+    /** Começa só com os cômodos, sem itens. A leitura dele é uma tela própria, e por isso não passa pelo editor ao ser criado. */
+    val ENXOVAL = Modelo("enxoval", "Enxoval", listOf("Cozinha", "Sala", "Quarto", "Banheiro", "Lavanderia", "Escritório").fold("", Enxoval::comComodo))
+    val EMBUTIDOS = listOf(RECEITA, MANUAL, ENXOVAL)
 
     fun doTipo(tipo: String?): Modelo? = EMBUTIDOS.firstOrNull { it.tipo == tipo }
 
